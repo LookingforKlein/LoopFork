@@ -39,7 +39,7 @@ function warehouse(surface) {
    continue
   }
   if(kind===3){box(x,z,1.28,.52,.52,2.56,0x7d95aa);box(x,z,.22,.59,.59,.44,orange);continue}
-  if(kind===4){box(x,z,.018,1.96,1.56,.02,0x6fc7bb);box(x,z,.04,1.1,.07,.02,white);continue}
+  if(kind===4){box(x,z,.018,1.96,1.56,.02,0x6fc7bb);box(x,z,.04,.07,.85,.02,white);continue}
   box(x-.1,z-.1,.01,2,1.51,.01,0xa6b6c7)
   for(let dx of [-.94,.94])for(let dz of [-.58,.58]){
    box(x+dx,z+dz,1.13,.09,.1,2.26,steel)
@@ -87,7 +87,7 @@ function warehouse(surface) {
   cam.position.set(40*B*D,40*C,40*A*D);cam.lookAt(0,0,0);cam.updateProjectionMatrix()
   fleet.forEach(({group,body,load},i)=>{
    group.visible=i<cars.length;if(!group.visible)return
-   const [p,s]=cars[i],[x,z]=data.road[p],[a,b]=data.road[next[i][0]]
+   const [p,s]=cars[i],[x,z]=points[p],[a,b]=points[next[i][0]]
    group.position.set(x+(a-x)*f-9,0,z+(b-z)*f-5)
    body.material.color.set([0x3095e3,0xffaf24,0x00a688,0x00a688,0xe45855,0xe45855][s])
    load.visible=Boolean(s%2)

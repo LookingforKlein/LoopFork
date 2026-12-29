@@ -1,11 +1,11 @@
 const types=['空位','三层货架','托盘','立柱','规划通道']
-const sample=()=>Array.from({length:40},(_,i)=>Math.floor(i/8)%2?0:1)
+const sample=()=>Array.from({length:40},(_,i)=>[1,5,7].includes(i%8)?4:Math.floor(i/8)%2?0:1)
 let layout=sample(),version=0,tool=-1,focusCell=-1,startCell=-1,undoStack=[]
 function structures(){
  return layout.map((kind,i)=>({kind,x:2+2*(i%8),y:1.8+1.6*Math.floor(i/8)})).filter(o=>o.kind)
 }
 function refresh(){
- $('floor').innerHTML=layout.map((n,i)=>'<button class="unit k'+n+(i===focusCell?' focused':'')+'" data-i="'+i+'" title="'+types[n]+' · '+(i+1)+'">'+['','▥','▦','▪','↔'][n]+'</button>').join('')
+ $('floor').innerHTML=layout.map((n,i)=>'<button class="unit k'+n+(i===focusCell?' focused':'')+'" data-i="'+i+'" title="'+types[n]+' · '+(i+1)+'">'+['','▥','▦','▪','↓→'][n]+'</button>').join('')
  $('undo').disabled=!undoStack.length
  $('stats').textContent=layout.filter(k=>k===1).length+' 组货架 · '+layout.filter(k=>k===2).length+' 个托盘'
  const i=focusCell
@@ -14,7 +14,7 @@ function refresh(){
 function commit(next){
  if(next.join()==layout.join()){refresh();return}
  undoStack.push(layout);if(undoStack.length>100)undoStack.shift()
- layout=next;version++;refresh();draw()
+ layout=next;version++;refresh();setup()
 }
 function editMode(edit){
  pause();$('plan').hidden=!edit;$('edit').classList.toggle('on',edit);$('preview').classList.toggle('on',!edit)
@@ -50,13 +50,13 @@ $('floor').onpointerup=e=>{
  commit(next)
 }
 $('floor').onpointercancel=()=>startCell=-1
-$('undo').onclick=()=>{if(undoStack.length){layout=undoStack.pop();version++;refresh();draw()}}
+$('undo').onclick=()=>{if(undoStack.length){layout=undoStack.pop();version++;refresh();setup()}}
 $('clear').onclick=()=>{choose(-1);commit(Array(40).fill(0))}
 $('sample').onclick=()=>{choose(-1);commit(sample())}
 $('save').onclick=()=>{
  const a=document.createElement('a')
  a.download='LoopFork-layout.json'
- a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'LoopFork-03',layout})],{type:'application/json'}))
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'LoopFork-04',layout})],{type:'application/json'}))
  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 $('load').onclick=()=>$('file').click()
@@ -65,10 +65,10 @@ $('file').onchange=async e=>{
  try{
   if(file.size>10000)throw Error()
   const obj=JSON.parse(await file.text())
-  if(obj.format!=='LoopFork-03'||!Array.isArray(obj.layout)||obj.layout.length!==40||
+  if(!['LoopFork-03','LoopFork-04'].includes(obj.format)||!Array.isArray(obj.layout)||obj.layout.length!==40||
     !obj.layout.every(v=>Number.isInteger(v)&&v>=0&&v<types.length))throw Error()
   choose(-1);commit(obj.layout);$('note').textContent='布局已导入。'
- }catch{alert('请选择有效的 LoopFork v0.3 布局 JSON 文件。')}
+ }catch{alert('请选择有效的 LoopFork v0.3 / v0.4 布局 JSON 文件。')}
  e.target.value=''
 }
 refresh()

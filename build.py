@@ -1,5 +1,6 @@
 """Build the offline page, including vendor attribution."""
 import json
+from random import Random
 from pathlib import Path
 from model import ROAD, PICKS, FLEETS, simulate
 
@@ -10,11 +11,13 @@ def read(name):
     return (base / name).read_text(encoding="utf8")
 
 
-data = dict(road=ROAD, picks=PICKS)
+rng = Random(42)
+data = dict(road=ROAD, picks=PICKS, orders=[rng.choice(PICKS) for _ in range(60)])
 for drop in (8, 4):
     data[drop] = [simulate(n, drop=drop) for n in FLEETS]
 
 page = read("viewer.html").replace("/*EDITOR*/", read("editor.js"))
+page = page.replace("/*ROUTING*/", read("routing.js"))
 engine = "/*" + read("vendor/THREE-LICENSE.txt") + "*/\n" + read("vendor/three.min.js")
 page = page.replace("/*ENGINE*/", engine).replace("/*SCENE*/", read("scene.js"))
 page = page.replace("/*DATA*/", json.dumps(data, separators=(",", ":")))
