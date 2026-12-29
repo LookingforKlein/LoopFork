@@ -49,6 +49,10 @@ function warehouse(surface) {
    let y=.19+.72*l
    box(x,z,y,1.9,1.18,.09,0x536d84)
    for(let dz of [-.59,.59])box(x,z+dz,y,1.85,.055,.105,orange)
+   for(let side of [-1,1]) {
+    box(x,z+side*.623,y,.39,.02,.076,white)
+    box(x+.11,z+side*.635,y,.095,.01,.048,steel)
+   }
    for(let j of [-1,1]){
     const n=x*3+Math.round(z*6)+l*7+j
     if(n%6===0||n%13===0)continue
@@ -74,10 +78,24 @@ function warehouse(surface) {
    let obj=new T.Mesh(geo,new T.MeshLambertMaterial({color:col}))
    obj.scale.set(w,h,d);obj.position.y=y;group.add(obj);return obj
   }
-  part(.15,.79,.21,.75,0x1e3047)
+  part(.16,.77,.18,.72,0x1e3047)
+  for(const side of [-1,1]){
+   for(const end of [-1,1]){
+    const wheel=part(.14,.19,.2,.12,0x162838)
+    wheel.position.set(.23*end,.14,.36*side)
+    const lamp=part(.36,.04,.08,.14,end>0?0xeaffff:0xff6852)
+    lamp.position.set(.45*end,.36,.22*side)
+   }
+   const bumper=part(.23,.93,.06,.11,0x354f66)
+   bumper.position.z=side*.33
+  }
   const body=part(.35,.89,.26,.82,white)
-  part(.49,.6,.04,.62,steel)
-  const load=part(.75,.58,.48,.58,0xe6ad6c)
+  part(.49,.72,.05,.68,steel)
+  for(const side of [-1,1]){
+   const fork=part(.535,.72,.055,.09,0xb3c6d5)
+   fork.position.z=.22*side
+  }
+  const load=part(.8,.58,.48,.58,0xe6ad6c)
   return {group,body,load}
  })
  return (cars,next,f,W,H,S,A,B,C,D)=>{
@@ -89,6 +107,7 @@ function warehouse(surface) {
    group.visible=i<cars.length;if(!group.visible)return
    const [p,s]=cars[i],[x,z]=points[p],[a,b]=points[next[i][0]]
    group.position.set(x+(a-x)*f-9,0,z+(b-z)*f-5)
+   if(a!==x||b!==z) group.rotation.y=Math.atan2(z-b,a-x)
    body.material.color.set([0x3095e3,0xffaf24,0x00a688,0x00a688,0xe45855,0xe45855][s])
    load.visible=Boolean(s%2)
   })

@@ -8,7 +8,13 @@ Extract the archive and open LoopFork.html offline. On Windows, run desktop.py i
 
 ![Warehouse replay](docs/preview.png)
 
-## Try the experiment
+## v0.5 · Dispatch and monitoring
+
+Choose an AGV to track its current job and remaining route. The optional heatmap sums blocked vehicle-seconds per node up to the replay cursor, normalized to the current peak. The timeline plots arrivals, completions and orders still awaiting dispatch. The simulation is computed before replay.
+
+Set arrivals to 每 10 秒一单 (one order every 10 seconds), 8 vehicles, A* and 4-second unloading. For seed 42, balancing pickup queues instead of FIFO cuts makespan from 658 to 654 seconds, but increases maximum dispatch delay from 13 to 17 seconds. The heuristic selects the station with the fewest vehicles en route or loading, breaking ties by arrival order. Use 订单明细 to download all 60 jobs, or 导出 CSV to compare 28 fleet, path and unloading combinations. Run the Node test script for 56 routing and 56 dispatch checks.
+
+## Try the path experiment with batch arrivals and FIFO
 
 With 8 vehicles and 60 orders (seed 42), switch between A* and 固定环线 (outer loop). At 8 seconds per unload, the default shortcuts save 2 seconds (659 to 657). At 4 seconds, they save 44 seconds (541 to 497). Export both strategies using 导出 CSV.
 

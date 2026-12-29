@@ -18,6 +18,7 @@ for drop in (8, 4):
 
 page = read("viewer.html").replace("/*EDITOR*/", read("editor.js"))
 page = page.replace("/*ROUTING*/", read("routing.js"))
+page = page.replace("/*MONITOR*/", read("monitor.js"))
 engine = "/*" + read("vendor/THREE-LICENSE.txt") + "*/\n" + read("vendor/three.min.js")
 page = page.replace("/*ENGINE*/", engine).replace("/*SCENE*/", read("scene.js"))
 page = page.replace("/*DATA*/", json.dumps(data, separators=(",", ":")))
