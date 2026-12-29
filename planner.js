@@ -76,6 +76,13 @@ function launchPlanner(host){
    if(!running&&is3D)toggle(false)
    else refresh()
  }
+ mountCad({el,current,sample:demo,append(plan){
+   const next=clone(state)
+   next.index=next.plans.push(plan)-1
+   tool='';drag=null
+   if(is3D)toggle(false)
+   return commit(next,-1)
+ }})
  host.stopFlow=flow.stop
  function refresh(recalculate=true){
    const p=current(),o=p.items[selected],m=G.metrics(p)
@@ -253,7 +260,7 @@ function launchPlanner(host){
  }
  el('top').onclick=()=>toggle(false);el('orbit').onclick=()=>toggle(true)
  window.addEventListener('keydown',e=>{
-   if(running||host.hidden||e.ctrlKey||e.metaKey||drag||['INPUT','SELECT'].includes(root.activeElement?.tagName))return
+   if(running||host.hidden||el("cadDialog").open||e.ctrlKey||e.metaKey||drag||['INPUT','SELECT'].includes(root.activeElement?.tagName))return
    if(e.key==='Escape')use('')
    if(selected>=0&&e.key==='Delete')el('remove').click()
    if(selected>=0&&e.key.toLowerCase()==='r')el('rotate').click()

@@ -6,6 +6,16 @@
 
 Extract the archive and open LoopFork.html offline. On Windows, run desktop.py in PyCharm for an Edge or Chrome app window. The interface is in Chinese. Use 切换轻量模式 for the Canvas fallback.
 
+## v0.9 · CAD exchange
+
+![DXF layer mapping](docs/cad.png)
+
+In 自由规划, choose 导入 DXF → 选择 DXF 文件 and load [warehouse-24x16.dxf](examples/warehouse-24x16.dxf). Check the units, default heights, levels, layer roles, ignored entities and preview. Click 新增为方案 to append a plan, then 运行仿真. With 3 vehicles and a 1.2 m envelope the example has 72 accessible slots, 2088.5 m total travel and a final return at 1403.75 s. One annotation is intentionally skipped.
+
+Use one rectangular LF_BOUNDARY and separate LF_RACK, LF_PILLAR, LF_PALLET, LF_INLET and LF_OUTLET layers. Gates sit inside the perimeter and touch a wall. Layer roles can be reassigned. Only model-space, axis-aligned rectangular closed LWPOLYLINE, 2D POLYLINE or isolated four-LINE loops are recognized. No DWG, binary DXF, blocks, arcs or rotated shapes. Check skipped geometry before relying on the model. Coordinates are normalized and rounded to 0.1 m. Limits are 8 MB, 400,000 group pairs, 300 layers and 300 devices.
+
+Export the current plan with 导出 DXF. The output is a fresh R2010 drawing in mm, cm or m, with a local bottom-left origin and LOOPFORK XDATA for heights and level counts. It does not retain source annotations, coordinates or unrecognized objects. Files stay local. Run `node test_cad.js` to check the adapter. The template and independent sample were generated using ezdxf 1.4.5. Outputs in all three units passed an ezdxf audit. Desktop AutoCAD was not tested.
+
 ## v0.8 · Run AGVs directly on the metric plan
 
 Select B and click 运行仿真. Enable 平面显示可达路网 to display the reachable grid. Click 计算全部方案 to compare plans with the same fleet and width, then use 导出对比 CSV for summary data or 导出任务 CSV for all 60 trips. Switch between the plan and 3D while replaying.

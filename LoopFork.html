@@ -39,7 +39,7 @@ aside:last-child .row{margin-top:6px}aside:last-child select{padding:6px}.bar{he
 header{flex-wrap:wrap}main[hidden],#planner[hidden]{display:none!important}
 @media(max-width:680px){header span{display:none}}
 </style>
-<header><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="#52ddbe" stroke-width="5" d="M16 26H7V6H25V19H14M12 14V25"/></svg><b>LoopFork</b><span>仓储仿真实验室</span><button id="planTab" class="on">自由规划</button><button id="simTab">库存仿真</button><small style="margin-left:auto;color:#9fbdcc">v0.8</small></header>
+<header><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="#52ddbe" stroke-width="5" d="M16 26H7V6H25V19H14M12 14V25"/></svg><b>LoopFork</b><span>仓储仿真实验室</span><button id="planTab" class="on">自由规划</button><button id="simTab">库存仿真</button><small style="margin-left:auto;color:#9fbdcc">v0.9</small></header>
 <div id="planner"></div><main hidden><nav><h1>仓储作业实验</h1><div><button id="edit">俯视编辑</button> <button id="preview" class="on">三维预览</button></div><div><button id="load">导入布局</button> <button id="save">导出布局</button><input type="file" accept=".json" id="file" hidden></div><div><button id="jobs">订单明细</button> <button id="csv">↓ 导出 CSV</button></div></nav>
 <article><aside class="tools"><h3>设备库</h3>
 <button data-tool="-1" class="on">↖　选择 / 移动</button>
@@ -947,6 +947,270 @@ const geometry=(()=>{
 })()
 if(typeof module!=='undefined')module.exports=geometry
 
+// Local ASCII DXF adapter. All planner coordinates are integer decimetres.
+const cad=(()=>{
+ const geo=typeof module==='undefined'?geometry:require('./geometry')
+ const template=typeof module==='undefined'?"  0\nSECTION\n  2\nHEADER\n  9\n$ACADVER\n  1\nAC1024\n  9\n$ACADMAINTVER\n 70\n6\n  9\n$DWGCODEPAGE\n  3\nANSI_1252\n  9\n$LASTSAVEDBY\n  1\nezdxf\n  9\n$INSBASE\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$EXTMIN\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$EXTMAX\n 10\n@W@\n 20\n@D@\n 30\n0.0\n  9\n$LIMMIN\n 10\n0.0\n 20\n0.0\n  9\n$LIMMAX\n 10\n420.0\n 20\n297.0\n  9\n$ORTHOMODE\n 70\n0\n  9\n$REGENMODE\n 70\n1\n  9\n$FILLMODE\n 70\n1\n  9\n$QTEXTMODE\n 70\n0\n  9\n$MIRRTEXT\n 70\n1\n  9\n$LTSCALE\n 40\n1.0\n  9\n$ATTMODE\n 70\n1\n  9\n$TEXTSIZE\n 40\n2.5\n  9\n$TRACEWID\n 40\n1.0\n  9\n$TEXTSTYLE\n  7\nStandard\n  9\n$CLAYER\n  8\n0\n  9\n$CELTYPE\n  6\nByLayer\n  9\n$CECOLOR\n 62\n256\n  9\n$CELTSCALE\n 40\n1.0\n  9\n$DISPSILH\n 70\n0\n  9\n$DIMSCALE\n 40\n1.0\n  9\n$DIMASZ\n 40\n2.5\n  9\n$DIMEXO\n 40\n0.625\n  9\n$DIMDLI\n 40\n3.75\n  9\n$DIMRND\n 40\n0.0\n  9\n$DIMDLE\n 40\n0.0\n  9\n$DIMEXE\n 40\n1.25\n  9\n$DIMTP\n 40\n0.0\n  9\n$DIMTM\n 40\n0.0\n  9\n$DIMTXT\n 40\n2.5\n  9\n$DIMCEN\n 40\n2.5\n  9\n$DIMTSZ\n 40\n0.0\n  9\n$DIMTOL\n 70\n0\n  9\n$DIMLIM\n 70\n0\n  9\n$DIMTIH\n 70\n0\n  9\n$DIMTOH\n 70\n0\n  9\n$DIMSE1\n 70\n0\n  9\n$DIMSE2\n 70\n0\n  9\n$DIMTAD\n 70\n1\n  9\n$DIMZIN\n 70\n8\n  9\n$DIMBLK\n  1\n\n  9\n$DIMASO\n 70\n1\n  9\n$DIMSHO\n 70\n1\n  9\n$DIMPOST\n  1\n\n  9\n$DIMAPOST\n  1\n\n  9\n$DIMALT\n 70\n0\n  9\n$DIMALTD\n 70\n3\n  9\n$DIMALTF\n 40\n0.03937007874\n  9\n$DIMLFAC\n 40\n1.0\n  9\n$DIMTOFL\n 70\n1\n  9\n$DIMTVP\n 40\n0.0\n  9\n$DIMTIX\n 70\n0\n  9\n$DIMSOXD\n 70\n0\n  9\n$DIMSAH\n 70\n0\n  9\n$DIMBLK1\n  1\n\n  9\n$DIMBLK2\n  1\n\n  9\n$DIMSTYLE\n  2\nISO-25\n  9\n$DIMCLRD\n 70\n0\n  9\n$DIMCLRE\n 70\n0\n  9\n$DIMCLRT\n 70\n0\n  9\n$DIMTFAC\n 40\n1.0\n  9\n$DIMGAP\n 40\n0.625\n  9\n$DIMJUST\n 70\n0\n  9\n$DIMSD1\n 70\n0\n  9\n$DIMSD2\n 70\n0\n  9\n$DIMTOLJ\n 70\n0\n  9\n$DIMTZIN\n 70\n8\n  9\n$DIMALTZ\n 70\n0\n  9\n$DIMALTTZ\n 70\n0\n  9\n$DIMUPT\n 70\n0\n  9\n$DIMDEC\n 70\n2\n  9\n$DIMTDEC\n 70\n2\n  9\n$DIMALTU\n 70\n2\n  9\n$DIMALTTD\n 70\n3\n  9\n$DIMTXSTY\n  7\nStandard\n  9\n$DIMAUNIT\n 70\n0\n  9\n$DIMADEC\n 70\n0\n  9\n$DIMALTRND\n 40\n0.0\n  9\n$DIMAZIN\n 70\n0\n  9\n$DIMDSEP\n 70\n44\n  9\n$DIMATFIT\n 70\n3\n  9\n$DIMFRAC\n 70\n0\n  9\n$DIMLDRBLK\n  1\n\n  9\n$DIMLUNIT\n 70\n2\n  9\n$DIMLWD\n 70\n-2\n  9\n$DIMLWE\n 70\n-2\n  9\n$DIMTMOVE\n 70\n0\n  9\n$DIMFXL\n 40\n1.0\n  9\n$DIMFXLON\n 70\n0\n  9\n$DIMJOGANG\n 40\n0.785398163397\n  9\n$DIMTFILL\n 70\n0\n  9\n$DIMTFILLCLR\n 70\n0\n  9\n$DIMARCSYM\n 70\n0\n  9\n$DIMLTYPE\n  6\n\n  9\n$DIMLTEX1\n  6\n\n  9\n$DIMLTEX2\n  6\n\n  9\n$DIMTXTDIRECTION\n 70\n0\n  9\n$LUNITS\n 70\n2\n  9\n$LUPREC\n 70\n4\n  9\n$SKETCHINC\n 40\n1.0\n  9\n$FILLETRAD\n 40\n10.0\n  9\n$AUNITS\n 70\n0\n  9\n$AUPREC\n 70\n2\n  9\n$MENU\n  1\n.\n  9\n$ELEVATION\n 40\n0.0\n  9\n$PELEVATION\n 40\n0.0\n  9\n$THICKNESS\n 40\n0.0\n  9\n$LIMCHECK\n 70\n0\n  9\n$CHAMFERA\n 40\n0.0\n  9\n$CHAMFERB\n 40\n0.0\n  9\n$CHAMFERC\n 40\n0.0\n  9\n$CHAMFERD\n 40\n0.0\n  9\n$SKPOLY\n 70\n0\n  9\n$TDCREATE\n 40\n2461404.473148148\n  9\n$TDUCREATE\n 40\n2458532.153996898\n  9\n$TDUPDATE\n 40\n2461404.473148148\n  9\n$TDUUPDATE\n 40\n2458532.1544311\n  9\n$TDINDWG\n 40\n0.0\n  9\n$TDUSRTIMER\n 40\n0.0\n  9\n$USRTIMER\n 70\n1\n  9\n$ANGBASE\n 50\n0.0\n  9\n$ANGDIR\n 70\n0\n  9\n$PDMODE\n 70\n0\n  9\n$PDSIZE\n 40\n0.0\n  9\n$PLINEWID\n 40\n0.0\n  9\n$SPLFRAME\n 70\n0\n  9\n$SPLINETYPE\n 70\n6\n  9\n$SPLINESEGS\n 70\n8\n  9\n$HANDSEED\n  5\n2000\n  9\n$SURFTAB1\n 70\n6\n  9\n$SURFTAB2\n 70\n6\n  9\n$SURFTYPE\n 70\n6\n  9\n$SURFU\n 70\n6\n  9\n$SURFV\n 70\n6\n  9\n$UCSBASE\n  2\n\n  9\n$UCSNAME\n  2\n\n  9\n$UCSORG\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSXDIR\n 10\n1.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSYDIR\n 10\n0.0\n 20\n1.0\n 30\n0.0\n  9\n$UCSORTHOREF\n  2\n\n  9\n$UCSORTHOVIEW\n 70\n0\n  9\n$UCSORGTOP\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGBOTTOM\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGLEFT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGRIGHT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGFRONT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$UCSORGBACK\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSBASE\n  2\n\n  9\n$PUCSNAME\n  2\n\n  9\n$PUCSORG\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSXDIR\n 10\n1.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSYDIR\n 10\n0.0\n 20\n1.0\n 30\n0.0\n  9\n$PUCSORTHOREF\n  2\n\n  9\n$PUCSORTHOVIEW\n 70\n0\n  9\n$PUCSORGTOP\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGBOTTOM\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGLEFT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGRIGHT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGFRONT\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PUCSORGBACK\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$USERI1\n 70\n0\n  9\n$USERI2\n 70\n0\n  9\n$USERI3\n 70\n0\n  9\n$USERI4\n 70\n0\n  9\n$USERI5\n 70\n0\n  9\n$USERR1\n 40\n0.0\n  9\n$USERR2\n 40\n0.0\n  9\n$USERR3\n 40\n0.0\n  9\n$USERR4\n 40\n0.0\n  9\n$USERR5\n 40\n0.0\n  9\n$WORLDVIEW\n 70\n1\n  9\n$SHADEDGE\n 70\n3\n  9\n$SHADEDIF\n 70\n70\n  9\n$TILEMODE\n 70\n1\n  9\n$MAXACTVP\n 70\n64\n  9\n$PINSBASE\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  9\n$PLIMCHECK\n 70\n0\n  9\n$PEXTMIN\n 10\n1e+20\n 20\n1e+20\n 30\n1e+20\n  9\n$PEXTMAX\n 10\n-1e+20\n 20\n-1e+20\n 30\n-1e+20\n  9\n$PLIMMIN\n 10\n0.0\n 20\n0.0\n  9\n$PLIMMAX\n 10\n420.0\n 20\n297.0\n  9\n$UNITMODE\n 70\n0\n  9\n$VISRETAIN\n 70\n1\n  9\n$PLINEGEN\n 70\n0\n  9\n$PSLTSCALE\n 70\n1\n  9\n$TREEDEPTH\n 70\n3020\n  9\n$CMLSTYLE\n  2\nStandard\n  9\n$CMLJUST\n 70\n0\n  9\n$CMLSCALE\n 40\n20.0\n  9\n$PROXYGRAPHICS\n 70\n1\n  9\n$MEASUREMENT\n 70\n1\n  9\n$CELWEIGHT\n370\n-1\n  9\n$ENDCAPS\n280\n0\n  9\n$JOINSTYLE\n280\n0\n  9\n$LWDISPLAY\n290\n0\n  9\n$INSUNITS\n 70\n@UNIT@\n  9\n$HYPERLINKBASE\n  1\n\n  9\n$STYLESHEET\n  1\n\n  9\n$XEDIT\n290\n1\n  9\n$CEPSNTYPE\n380\n0\n  9\n$PSTYLEMODE\n290\n1\n  9\n$FINGERPRINTGUID\n  2\n{83C9D63C-78F8-4F2A-8FBF-6A1EE32C7B16}\n  9\n$VERSIONGUID\n  2\n{D428AF67-F5D1-4174-8E41-BCDA029FAF7F}\n  9\n$EXTNAMES\n290\n1\n  9\n$PSVPSCALE\n 40\n0.0\n  9\n$OLESTARTUP\n290\n0\n  9\n$SORTENTS\n280\n127\n  9\n$INDEXCTL\n280\n0\n  9\n$HIDETEXT\n280\n1\n  9\n$XCLIPFRAME\n280\n1\n  9\n$HALOGAP\n280\n0\n  9\n$OBSCOLOR\n 70\n257\n  9\n$OBSLTYPE\n280\n0\n  9\n$INTERSECTIONDISPLAY\n280\n0\n  9\n$INTERSECTIONCOLOR\n 70\n257\n  9\n$DIMASSOC\n280\n2\n  9\n$PROJECTNAME\n  1\n\n  9\n$CAMERADISPLAY\n290\n0\n  9\n$LENSLENGTH\n 40\n50.0\n  9\n$CAMERAHEIGHT\n 40\n0.0\n  9\n$STEPSPERSEC\n 40\n24.0\n  9\n$STEPSIZE\n 40\n100.0\n  9\n$3DDWFPREC\n 40\n2.0\n  9\n$PSOLWIDTH\n 40\n0.005\n  9\n$PSOLHEIGHT\n 40\n0.08\n  9\n$LOFTANG1\n 40\n1.570796326795\n  9\n$LOFTANG2\n 40\n1.570796326795\n  9\n$LOFTMAG1\n 40\n0.0\n  9\n$LOFTMAG2\n 40\n0.0\n  9\n$LOFTPARAM\n 70\n7\n  9\n$LOFTNORMALS\n280\n1\n  9\n$LATITUDE\n 40\n37.795\n  9\n$LONGITUDE\n 40\n-122.394\n  9\n$NORTHDIRECTION\n 40\n0.0\n  9\n$TIMEZONE\n 70\n-8000\n  9\n$LIGHTGLYPHDISPLAY\n280\n1\n  9\n$TILEMODELIGHTSYNCH\n280\n1\n  9\n$CMATERIAL\n347\n20\n  9\n$SOLIDHIST\n280\n0\n  9\n$SHOWHIST\n280\n1\n  9\n$DWFFRAME\n280\n2\n  9\n$DGNFRAME\n280\n2\n  9\n$REALWORLDSCALE\n290\n1\n  9\n$INTERFERECOLOR\n 62\n256\n  9\n$CSHADOW\n280\n0\n  9\n$SHADOWPLANELOCATION\n 40\n0.0\n  0\nENDSEC\n  0\nSECTION\n  2\nCLASSES\n  0\nCLASS\n  1\nACDBDICTIONARYWDFLT\n  2\nAcDbDictionaryWithDefault\n  3\nObjectDBX Classes\n 90\n0\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nSUN\n  2\nAcDbSun\n  3\nSCENEOE\n 90\n1153\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nVISUALSTYLE\n  2\nAcDbVisualStyle\n  3\nObjectDBX Classes\n 90\n4095\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nMATERIAL\n  2\nAcDbMaterial\n  3\nObjectDBX Classes\n 90\n1153\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nSCALE\n  2\nAcDbScale\n  3\nObjectDBX Classes\n 90\n1153\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nTABLESTYLE\n  2\nAcDbTableStyle\n  3\nObjectDBX Classes\n 90\n4095\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nMLEADERSTYLE\n  2\nAcDbMLeaderStyle\n  3\nACDB_MLEADERSTYLE_CLASS\n 90\n4095\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nDICTIONARYVAR\n  2\nAcDbDictionaryVar\n  3\nObjectDBX Classes\n 90\n0\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nCELLSTYLEMAP\n  2\nAcDbCellStyleMap\n  3\nObjectDBX Classes\n 90\n1152\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nMENTALRAYRENDERSETTINGS\n  2\nAcDbMentalRayRenderSettings\n  3\nSCENEOE\n 90\n1024\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nACDBDETAILVIEWSTYLE\n  2\nAcDbDetailViewStyle\n  3\nObjectDBX Classes\n 90\n1025\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nACDBSECTIONVIEWSTYLE\n  2\nAcDbSectionViewStyle\n  3\nObjectDBX Classes\n 90\n1025\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nRASTERVARIABLES\n  2\nAcDbRasterVariables\n  3\nISM\n 90\n0\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nACDBPLACEHOLDER\n  2\nAcDbPlaceHolder\n  3\nObjectDBX Classes\n 90\n0\n 91\n0\n280\n0\n281\n0\n  0\nCLASS\n  1\nLAYOUT\n  2\nAcDbLayout\n  3\nObjectDBX Classes\n 90\n0\n 91\n0\n280\n0\n281\n0\n  0\nENDSEC\n  0\nSECTION\n  2\nTABLES\n  0\nTABLE\n  2\nVPORT\n  5\n8\n330\n0\n100\nAcDbSymbolTable\n 70\n1\n  0\nVPORT\n  5\n37\n330\n8\n100\nAcDbSymbolTableRecord\n100\nAcDbViewportTableRecord\n  2\n*Active\n 70\n0\n 10\n0.0\n 20\n0.0\n 11\n1.0\n 21\n1.0\n 12\n@CX@\n 22\n@CY@\n 13\n0.0\n 23\n0.0\n 14\n0.5\n 24\n0.5\n 15\n0.5\n 25\n0.5\n 16\n0.0\n 26\n0.0\n 36\n1.0\n 17\n0.0\n 27\n0.0\n 37\n0.0\n 40\n@VIEW@\n 41\n1.34\n 42\n50.0\n 43\n0.0\n 44\n0.0\n 50\n0.0\n 51\n0.0\n 71\n0\n 72\n1000\n 73\n1\n 74\n3\n 75\n0\n 76\n0\n 77\n0\n 78\n0\n281\n0\n 65\n1\n110\n0.0\n120\n0.0\n130\n0.0\n111\n1.0\n121\n0.0\n131\n0.0\n112\n0.0\n122\n1.0\n132\n0.0\n 79\n0\n146\n0.0\n  0\nENDTAB\n  0\nTABLE\n  2\nLTYPE\n  5\n2\n330\n0\n100\nAcDbSymbolTable\n 70\n3\n  0\nLTYPE\n  5\n24\n330\n2\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n  2\nByBlock\n 70\n0\n  3\n\n 72\n65\n 73\n0\n 40\n0.0\n  0\nLTYPE\n  5\n25\n330\n2\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n  2\nByLayer\n 70\n0\n  3\n\n 72\n65\n 73\n0\n 40\n0.0\n  0\nLTYPE\n  5\n26\n330\n2\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n  2\nContinuous\n 70\n0\n  3\n\n 72\n65\n 73\n0\n 40\n0.0\n  0\nENDTAB\n  0\nTABLE\n  2\nLAYER\n  5\n1\n330\n0\n100\nAcDbSymbolTable\n 70\n8\n  0\nLAYER\n  5\n27\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\n0\n 70\n0\n 62\n7\n  6\nContinuous\n370\n-3\n390\n13\n347\n21\n  0\nLAYER\n  5\n28\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\nDefpoints\n 70\n0\n 62\n7\n  6\nContinuous\n290\n0\n370\n-3\n390\n13\n347\n21\n  0\nLAYER\n  5\n2F\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\nLF_BOUNDARY\n 70\n0\n 62\n7\n  6\nContinuous\n370\n-3\n390\n13\n347\n21\n  0\nLAYER\n  5\n30\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\nLF_RACK\n 70\n0\n 62\n5\n  6\nContinuous\n370\n-3\n390\n13\n347\n21\n  0\nLAYER\n  5\n31\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\nLF_PILLAR\n 70\n0\n 62\n8\n  6\nContinuous\n370\n-3\n390\n13\n347\n21\n  0\nLAYER\n  5\n32\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\nLF_PALLET\n 70\n0\n 62\n2\n  6\nContinuous\n370\n-3\n390\n13\n347\n21\n  0\nLAYER\n  5\n33\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\nLF_INLET\n 70\n0\n 62\n3\n  6\nContinuous\n370\n-3\n390\n13\n347\n21\n  0\nLAYER\n  5\n34\n330\n1\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n  2\nLF_OUTLET\n 70\n0\n 62\n1\n  6\nContinuous\n370\n-3\n390\n13\n347\n21\n  0\nENDTAB\n  0\nTABLE\n  2\nSTYLE\n  5\n5\n330\n0\n100\nAcDbSymbolTable\n 70\n1\n  0\nSTYLE\n  5\n29\n330\n5\n100\nAcDbSymbolTableRecord\n100\nAcDbTextStyleTableRecord\n  2\nStandard\n 70\n0\n 40\n0.0\n 41\n1.0\n 50\n0.0\n 71\n0\n 42\n2.5\n  3\ntxt\n  4\n\n  0\nENDTAB\n  0\nTABLE\n  2\nVIEW\n  5\n7\n330\n0\n100\nAcDbSymbolTable\n 70\n0\n  0\nENDTAB\n  0\nTABLE\n  2\nUCS\n  5\n6\n330\n0\n100\nAcDbSymbolTable\n 70\n0\n  0\nENDTAB\n  0\nTABLE\n  2\nAPPID\n  5\n3\n330\n0\n100\nAcDbSymbolTable\n 70\n4\n  0\nAPPID\n  5\n2A\n330\n3\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n  2\nACAD\n 70\n0\n  0\nAPPID\n  5\n35\n330\n3\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n  2\nLOOPFORK\n 70\n0\n  0\nAPPID\n  5\n38\n330\n3\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n  2\nHATCHBACKGROUNDCOLOR\n 70\n0\n  0\nAPPID\n  5\n39\n330\n3\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n  2\nEZDXF\n 70\n0\n  0\nENDTAB\n  0\nTABLE\n  2\nDIMSTYLE\n  5\n4\n330\n0\n100\nAcDbSymbolTable\n 70\n1\n100\nAcDbDimStyleTable\n  0\nDIMSTYLE\n105\n2B\n330\n4\n100\nAcDbSymbolTableRecord\n100\nAcDbDimStyleTableRecord\n  2\nStandard\n 70\n0\n 40\n1.0\n 41\n2.5\n 42\n0.625\n 43\n3.75\n 44\n1.25\n 45\n0.0\n 46\n0.0\n 47\n0.0\n 48\n0.0\n 49\n2.5\n140\n2.5\n141\n2.5\n142\n0.0\n143\n0.03937007874\n144\n1.0\n145\n0.0\n146\n1.0\n147\n0.625\n148\n0.0\n 69\n0\n 70\n0\n 71\n0\n 72\n0\n 73\n0\n 74\n0\n 75\n0\n 76\n0\n 77\n1\n 78\n8\n 79\n3\n170\n0\n171\n3\n172\n1\n173\n0\n174\n0\n175\n0\n176\n0\n177\n0\n178\n0\n179\n2\n271\n2\n272\n2\n273\n2\n274\n3\n275\n0\n276\n0\n277\n2\n278\n44\n279\n0\n280\n0\n281\n0\n282\n0\n283\n0\n284\n8\n285\n0\n286\n0\n288\n0\n289\n3\n290\n0\n371\n-2\n372\n-2\n  0\nENDTAB\n  0\nTABLE\n  2\nBLOCK_RECORD\n  5\n9\n330\n0\n100\nAcDbSymbolTable\n 70\n2\n  0\nBLOCK_RECORD\n  5\n17\n330\n9\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n  2\n*Model_Space\n340\n1A\n 70\n0\n280\n1\n281\n0\n  0\nBLOCK_RECORD\n  5\n1B\n330\n9\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n  2\n*Paper_Space\n340\n1E\n 70\n0\n280\n1\n281\n0\n  0\nENDTAB\n  0\nENDSEC\n  0\nSECTION\n  2\nBLOCKS\n  0\nBLOCK\n  5\n18\n330\n17\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockBegin\n  2\n*Model_Space\n 70\n0\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  3\n*Model_Space\n  1\n\n  0\nENDBLK\n  5\n19\n330\n17\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockEnd\n  0\nBLOCK\n  5\n1C\n330\n1B\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockBegin\n  2\n*Paper_Space\n 70\n0\n 10\n0.0\n 20\n0.0\n 30\n0.0\n  3\n*Paper_Space\n  1\n\n  0\nENDBLK\n  5\n1D\n330\n1B\n100\nAcDbEntity\n  8\n0\n100\nAcDbBlockEnd\n  0\nENDSEC\n  0\nSECTION\n  2\nENTITIES\n@SHAPES@\n  0\nENDSEC\n  0\nSECTION\n  2\nOBJECTS\n  0\nDICTIONARY\n  5\nA\n330\n0\n100\nAcDbDictionary\n281\n1\n  3\nACAD_COLOR\n350\nB\n  3\nACAD_GROUP\n350\nC\n  3\nACAD_LAYOUT\n350\nD\n  3\nACAD_MATERIAL\n350\nE\n  3\nACAD_MLEADERSTYLE\n350\nF\n  3\nACAD_MLINESTYLE\n350\n10\n  3\nACAD_PLOTSETTINGS\n350\n11\n  3\nACAD_PLOTSTYLENAME\n350\n12\n  3\nACAD_SCALELIST\n350\n14\n  3\nACAD_TABLESTYLE\n350\n15\n  3\nACAD_VISUALSTYLE\n350\n16\n  3\nEZDXF_META\n350\n2D\n  0\nDICTIONARY\n  5\nB\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\nC\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\nD\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nModel\n350\n1A\n  3\nLayout1\n350\n1E\n  0\nDICTIONARY\n  5\nE\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nByBlock\n350\n1F\n  3\nByLayer\n350\n20\n  3\nGlobal\n350\n21\n  0\nDICTIONARY\n  5\nF\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nStandard\n350\n2C\n  0\nDICTIONARY\n  5\n10\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nStandard\n350\n22\n  0\nDICTIONARY\n  5\n11\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nACDBDICTIONARYWDFLT\n  5\n12\n330\nA\n100\nAcDbDictionary\n281\n1\n  3\nNormal\n350\n13\n100\nAcDbDictionaryWithDefault\n340\n13\n  0\nACDBPLACEHOLDER\n  5\n13\n330\n12\n  0\nDICTIONARY\n  5\n14\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\n15\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nDICTIONARY\n  5\n16\n330\nA\n100\nAcDbDictionary\n281\n1\n  0\nLAYOUT\n  5\n1A\n330\nD\n100\nAcDbPlotSettings\n  1\n\n  4\nA3\n  6\n\n 40\n7.5\n 41\n20.0\n 42\n7.5\n 43\n20.0\n 44\n420.0\n 45\n297.0\n 46\n0.0\n 47\n0.0\n 48\n0.0\n 49\n0.0\n140\n0.0\n141\n0.0\n142\n1.0\n143\n1.0\n 70\n1024\n 72\n1\n 73\n0\n 74\n5\n  7\n\n 75\n16\n 76\n0\n 77\n2\n 78\n300\n147\n1.0\n148\n0.0\n149\n0.0\n100\nAcDbLayout\n  1\nModel\n 70\n1\n 71\n0\n 10\n0.0\n 20\n0.0\n 11\n420.0\n 21\n297.0\n 12\n0.0\n 22\n0.0\n 32\n0.0\n 14\n1e+20\n 24\n1e+20\n 34\n1e+20\n 15\n-1e+20\n 25\n-1e+20\n 35\n-1e+20\n146\n0.0\n 13\n0.0\n 23\n0.0\n 33\n0.0\n 16\n1.0\n 26\n0.0\n 36\n0.0\n 17\n0.0\n 27\n1.0\n 37\n0.0\n 76\n1\n330\n17\n  0\nLAYOUT\n  5\n1E\n330\nD\n100\nAcDbPlotSettings\n  1\n\n  4\nA3\n  6\n\n 40\n7.5\n 41\n20.0\n 42\n7.5\n 43\n20.0\n 44\n420.0\n 45\n297.0\n 46\n0.0\n 47\n0.0\n 48\n0.0\n 49\n0.0\n140\n0.0\n141\n0.0\n142\n1.0\n143\n1.0\n 70\n0\n 72\n1\n 73\n0\n 74\n5\n  7\n\n 75\n16\n 76\n0\n 77\n2\n 78\n300\n147\n1.0\n148\n0.0\n149\n0.0\n100\nAcDbLayout\n  1\nLayout1\n 70\n1\n 71\n1\n 10\n0.0\n 20\n0.0\n 11\n420.0\n 21\n297.0\n 12\n0.0\n 22\n0.0\n 32\n0.0\n 14\n1e+20\n 24\n1e+20\n 34\n1e+20\n 15\n-1e+20\n 25\n-1e+20\n 35\n-1e+20\n146\n0.0\n 13\n0.0\n 23\n0.0\n 33\n0.0\n 16\n1.0\n 26\n0.0\n 36\n0.0\n 17\n0.0\n 27\n1.0\n 37\n0.0\n 76\n1\n330\n1B\n  0\nMATERIAL\n  5\n1F\n102\n{ACAD_REACTORS\n330\nE\n102\n}\n330\nE\n100\nAcDbMaterial\n  1\nByBlock\n  2\n\n 70\n0\n 40\n1.0\n 71\n1\n 41\n1.0\n 91\n-1023410177\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 44\n0.5\n 73\n0\n 45\n1.0\n 46\n1.0\n 77\n1\n  4\n\n 78\n1\n 79\n1\n170\n1\n 48\n1.0\n171\n1\n  6\n\n172\n1\n173\n1\n174\n1\n140\n1.0\n141\n1.0\n175\n1\n  7\n\n176\n1\n177\n1\n178\n1\n143\n1.0\n179\n1\n  8\n\n270\n1\n271\n1\n272\n1\n145\n1.0\n146\n1.0\n273\n1\n  9\n\n274\n1\n275\n1\n276\n1\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 94\n63\n  0\nMATERIAL\n  5\n20\n102\n{ACAD_REACTORS\n330\nE\n102\n}\n330\nE\n100\nAcDbMaterial\n  1\nByLayer\n  2\n\n 70\n0\n 40\n1.0\n 71\n1\n 41\n1.0\n 91\n-1023410177\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 44\n0.5\n 73\n0\n 45\n1.0\n 46\n1.0\n 77\n1\n  4\n\n 78\n1\n 79\n1\n170\n1\n 48\n1.0\n171\n1\n  6\n\n172\n1\n173\n1\n174\n1\n140\n1.0\n141\n1.0\n175\n1\n  7\n\n176\n1\n177\n1\n178\n1\n143\n1.0\n179\n1\n  8\n\n270\n1\n271\n1\n272\n1\n145\n1.0\n146\n1.0\n273\n1\n  9\n\n274\n1\n275\n1\n276\n1\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 94\n63\n  0\nMATERIAL\n  5\n21\n102\n{ACAD_REACTORS\n330\nE\n102\n}\n330\nE\n100\nAcDbMaterial\n  1\nGlobal\n  2\n\n 70\n0\n 40\n1.0\n 71\n1\n 41\n1.0\n 91\n-1023410177\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 44\n0.5\n 73\n0\n 45\n1.0\n 46\n1.0\n 77\n1\n  4\n\n 78\n1\n 79\n1\n170\n1\n 48\n1.0\n171\n1\n  6\n\n172\n1\n173\n1\n174\n1\n140\n1.0\n141\n1.0\n175\n1\n  7\n\n176\n1\n177\n1\n178\n1\n143\n1.0\n179\n1\n  8\n\n270\n1\n271\n1\n272\n1\n145\n1.0\n146\n1.0\n273\n1\n  9\n\n274\n1\n275\n1\n276\n1\n 42\n1.0\n 72\n1\n  3\n\n 73\n1\n 74\n1\n 75\n1\n 94\n63\n  0\nMLINESTYLE\n  5\n22\n102\n{ACAD_REACTORS\n330\n10\n102\n}\n330\n10\n100\nAcDbMlineStyle\n  2\nStandard\n 70\n0\n  3\n\n 62\n256\n 51\n90.0\n 52\n90.0\n 71\n2\n 49\n0.5\n 62\n256\n  6\nBYLAYER\n 49\n-0.5\n 62\n256\n  6\nBYLAYER\n  0\nMLEADERSTYLE\n  5\n2C\n102\n{ACAD_REACTORS\n330\nF\n102\n}\n330\nF\n100\nAcDbMLeaderStyle\n179\n2\n170\n2\n171\n1\n172\n0\n 90\n2\n 40\n0.0\n 41\n0.0\n173\n1\n 91\n-1056964608\n 92\n-2\n290\n1\n 42\n2.0\n291\n1\n 43\n8.0\n  3\nStandard\n 44\n4.0\n300\n\n342\n29\n174\n1\n175\n1\n176\n0\n178\n1\n 93\n-1056964608\n 45\n4.0\n292\n0\n297\n0\n 46\n4.0\n 94\n-1056964608\n 47\n1.0\n 49\n1.0\n140\n1.0\n294\n1\n141\n0.0\n177\n0\n142\n1.0\n295\n0\n296\n0\n143\n3.75\n271\n0\n272\n9\n273\n9\n  0\nDICTIONARY\n  5\n2D\n330\nA\n100\nAcDbDictionary\n280\n1\n281\n1\n  3\nCREATED_BY_EZDXF\n350\n2E\n  3\nWRITTEN_BY_EZDXF\n350\n3A\n  0\nDICTIONARYVAR\n  5\n2E\n330\n2D\n100\nDictionaryVariables\n280\n0\n  1\n1.4.5 @ 2026-12-29T03:21:20.435498+00:00\n  0\nDICTIONARYVAR\n  5\n3A\n330\n2D\n100\nDictionaryVariables\n280\n0\n  1\n1.4.5 @ 2026-12-29T03:21:20.437102+00:00\n  0\nENDSEC\n  0\nEOF\n":require('node:fs').readFileSync(__dirname+'/cad_template.txt','utf8')
+ const scales={4:100,5:10,6:0.1} // drawing units per dm
+ const layers={boundary:'LF_BOUNDARY',rack:'LF_RACK',pillar:'LF_PILLAR',pallet:'LF_PALLET',inlet:'LF_INLET',outlet:'LF_OUTLET'}
+ function guess(name){
+   const s=name.toUpperCase()
+   for(const [key,label] of Object.entries(layers))if(s===label)return key
+   for(const [key,re] of Object.entries({inlet:/入库口|收货口|INBOUND|INLET/,outlet:/出库口|发货口|OUTBOUND|OUTLET/,rack:/货架|RACK|SHELF/,pillar:/立柱|柱子|PILLAR|COLUMN/,pallet:/托盘|PALLET/,boundary:/仓库边界|外框|BOUNDARY|OUTLINE/}))
+     if(re.test(s))return key
+   return 'ignore'
+ }
+ function rectangle(vertices,closed){
+   const v=vertices.slice()
+   if(v.some(pt=>pt.some(n=>!Number.isFinite(n))))return null
+   const same=(a,b)=>a[0]===b[0]&&a[1]===b[1]
+   if(v.length>1&&same(v[0],v.at(-1))){v.pop();closed=true}
+   if(!closed||v.length!==4)return null
+   const xs=[...new Set(v.map(a=>a[0]))],ys=[...new Set(v.map(a=>a[1]))]
+   if(xs.length!==2||ys.length!==2||new Set(v.map(p=>p.join(','))).size!==4)return null
+   if(v.some(([x,y],i)=>x!==v[(i+1)%4][0]&&y!==v[(i+1)%4][1]))return null
+   return {left:Math.min(...xs),right:Math.max(...xs),top:Math.max(...ys),bottom:Math.min(...ys)}
+ }
+ // Accept only isolated, unambiguous four-edge LINE components.
+ function stitch(edges,accept){
+   const adjacent=new Map(),seen=new Set()
+   for(const edge of edges)for(const p of edge){
+     const k=p.join(',')
+     if(!adjacent.has(k))adjacent.set(k,[])
+     adjacent.get(k).push(edge)
+   }
+   let accepted=0
+   for(const edge of edges){
+     if(seen.has(edge))continue
+     const stack=[edge],group=[]
+     seen.add(edge)
+     while(stack.length){
+       const e=stack.pop();group.push(e)
+       for(const p of e)for(const other of adjacent.get(p.join(','))){
+         if(!seen.has(other)){seen.add(other);stack.push(other)}
+       }
+     }
+     if(group.length!==4)continue
+     let e=edge,point=edge[1],vertices=[edge[0],point]
+     for(let i=0;i<3;i++){
+       const options=adjacent.get(point.join(','))
+       if(options.length!==2)break
+       e=options.find(o=>o!==e)
+       if(!e)break
+       point=e[0].join(',')===point.join(',')?e[1]:e[0]
+       vertices.push(point)
+     }
+     const box=rectangle(vertices,false)
+     if(box){accept(box);accepted+=4}
+   }
+   return edges.length-accepted
+ }
+ function parse(text){
+   if(text.includes('\0')||text.startsWith('AutoCAD Binary'))throw Error('不支持二进制 DXF 或 DWG，请另存为 ASCII DXF。')
+   const lines=text.replace(/^\uFEFF/,'').trimEnd().split(/\r\n?|\n/)
+   if(lines.length%2||lines.length>800000)throw Error('DXF 组码不完整，或文件超过 40 万组。')
+   const groups=new Map(),shapes=[],records=[]
+   let section='',record=null,unit=0,found=false,eof=false
+   for(let i=0;i<lines.length;i+=2){
+     const k=lines[i].trim(),v=lines[i+1].trim()
+     if(!/^\d+$/.test(k))throw Error('第 '+(i+1)+' 行组码无效，请检查 DXF 格式。')
+     const code=Number(k)
+     if(code===0){
+       record=null
+       if(v==='SECTION'){section=lines[i+3]?.trim();if(section==='ENTITIES')found=true}
+       else if(v==='ENDSEC')section=''
+       else if(v==='EOF')eof=true
+       else if(section==='ENTITIES'){record={type:v,tags:[]};records.push(record)}
+     }else if(section==='HEADER'&&code===9&&v==='$INSUNITS')unit=Number(lines[i+3])
+     else if(record)record.tags.push([code,v])
+   }
+   if(!found||!eof)throw Error('缺少 ENTITIES 或 EOF，无法读取完整图纸。')
+   const tag=(r,c)=>r.tags.find(t=>t[0]===c)?.[1]
+   const num=(r,c)=>Number(tag(r,c)||NaN)
+   const point=r=>[num(r,10),num(r,20)]
+   for(let i=0;i<records.length;i++){
+     const r=records[i],type=r.type,layer=(tag(r,8)||'0').replace(/\\U\+([0-9a-f]{4})/gi,(_,hex)=>String.fromCharCode(parseInt(hex,16))),vertices=[]
+     let curved=false
+     if(type==='POLYLINE'){
+       while(records[i+1]?.type==='VERTEX'){
+         const a=records[++i];vertices.push(point(a));if(num(a,42))curved=true
+       }
+       if(records[i+1]?.type==='SEQEND')i++
+       if(num(r,70)&126)curved=true
+     }
+     if(num(r,67)===1)continue
+     if(!groups.has(layer))groups.set(layer,{name:layer,count:0,lines:[],skipped:0,types:new Set()})
+     if(groups.size>300)throw Error('模型空间超过 300 个图层，请仅导出仓库相关图层。')
+     const g=groups.get(layer)
+     function skip(){g.skipped++;g.types.add(type)}
+     if(num(r,210)||num(r,220)||(tag(r,230)!==undefined&&num(r,230)!==1)){skip();continue}
+     if(type==='LINE'){
+       const edge=[point(r),[num(r,11),num(r,21)]]
+       if(edge.flat().every(Number.isFinite))g.lines.push(edge);else skip()
+       continue
+     }
+     if(type==='LWPOLYLINE'){
+       for(const [c,v] of r.tags){
+         if(c===10)vertices.push([Number(v||NaN),NaN])
+         if(c===20&&vertices.length)vertices.at(-1)[1]=Number(v||NaN)
+         if(c===42&&Number(v)!==0)curved=true
+       }
+       if(vertices.length!==num(r,90))curved=true
+     }
+     const box=!curved&&rectangle(vertices,!!(num(r,70)&1))
+     if(!box){skip();continue}
+     const ix=r.tags.findIndex(([c,v])=>c===1001&&v==='LOOPFORK')
+     if(ix>=0&&r.tags[ix+1]?.[0]===1070&&r.tags[ix+2]?.[0]===1070){
+       box.h=Number(r.tags[ix+1][1]);box.levels=Number(r.tags[ix+2][1])
+     }
+     g.count++;shapes.push({...box,layer})
+   }
+   for(const g of groups.values()){
+     const rejected=stitch(g.lines,box=>{g.count++;shapes.push({...box,layer:g.name})})
+     g.skipped+=rejected;if(rejected)g.types.add('LINE')
+     delete g.lines
+   }
+   return {unit,shapes,groups:[...groups.values()]}
+ }
+ function convert(doc,mapping,unit,name,settings={}){
+   const scale=scales[unit]
+   if(!scale)throw Error('请指定图纸单位。')
+   const boundary=doc.shapes.filter(s=>mapping.get(s.layer)==='boundary')
+   if(boundary.length!==1)throw Error('请为仓库边界指定恰好一个矩形。当前识别 '+boundary.length+' 个。')
+   const b=boundary[0]
+   let rounded=0
+   function dm(v){
+     if(Math.abs(v/scale-Math.round(v/scale))>1e-6)rounded++
+     return Math.round(v/scale)
+   }
+   const plan={name:name.slice(0,36),w:dm(b.right-b.left),d:dm(b.top-b.bottom),h:settings.height??b.h??70,items:[]}
+   for(const s of doc.shapes){
+     const type=mapping.get(s.layer)
+     if(!geo.types.includes(type))continue
+     if(s.left<b.left-1e-6||s.right>b.right+1e-6||s.bottom<b.bottom-1e-6||s.top>b.top+1e-6)throw Error('图层 '+s.layer+' 有设备超出边界。')
+     const x=dm(s.left-b.left),y=dm(b.top-s.top)
+     const h=s.h??({rack:settings.rackHeight??45,pillar:plan.h,pallet:12,inlet:32,outlet:32})[type]
+     const levels=s.levels??(type==='rack'?(settings.levels??3):1)
+     plan.items.push({type,x,y,w:dm(s.right-b.left)-x,d:dm(b.top-s.bottom)-y,h,levels})
+   }
+   const issue=geo.check(plan)
+   if(issue)throw Error(issue+'。请核对单位、图层与设备尺寸。')
+   return {plan,rounded}
+ }
+ function write(plan,unit=4){
+   const scale=scales[unit],issue=geo.check(plan)
+   if(issue||!scale)throw Error(issue||'无效单位')
+   const n=v=>Number((v*scale).toFixed(4))
+   const boxes=[{type:'boundary',x:0,y:0,w:plan.w,d:plan.d,h:plan.h,levels:1},...plan.items]
+   const shapes=boxes.map((o,i)=>{
+     const tags=[0,'LWPOLYLINE',5,(4096+i).toString(16).toUpperCase(),330,'17',100,'AcDbEntity',8,layers[o.type],100,'AcDbPolyline',90,4,70,1]
+     const x=o.x,y=plan.d-o.y
+     for(const [u,v] of [[x,y-o.d],[x+o.w,y-o.d],[x+o.w,y],[x,y]])tags.push(10,n(u),20,n(v))
+     tags.push(1001,'LOOPFORK',1070,o.h,1070,o.levels)
+     return tags.map((a,j)=>j%2?String(a):String(a).padStart(3)).join('\n')
+   })
+   const values={UNIT:unit,W:n(plan.w),D:n(plan.d),CX:n(plan.w/2),CY:n(plan.d/2),VIEW:n(Math.max(plan.w,plan.d)*1.2),SHAPES:shapes.join('\n')}
+   return template.replace(/@([A-Z]+)@/g,(_,k)=>values[k]).replace(/\r?\n/g,'\r\n')
+ }
+ return {parse,convert,write,guess,layers,scales}
+})()
+if(typeof module!=='undefined')module.exports=cad
+
+function mountCad({el,current,append,sample}){
+ const modal=el('cadDialog'),input=el('cadFile')
+ const labels={ignore:'忽略',boundary:'仓库边界',...geometry.names}
+ const palette={rack:'#385875',pillar:'#8895a1',pallet:'#d8a05d',inlet:'#06897d',outlet:'#ca642b'}
+ let doc=null,mapping=null,result=null,name='',ticket=0
+ function message(s,bad=false){
+   el('cadMessage').textContent=s
+   el('cadMessage').style.color=bad?'#ab421e':'#0a7068'
+ }
+ function reset(){
+   doc=null;result=null;el('cadAdd').disabled=true
+   el('cadPreview').replaceChildren();el('cadLayers').replaceChildren()
+   el('cadCount').textContent='';el('cadWarn').textContent=''
+   el('cadUnit').value='';el('cadHeight').value='7'
+   el('cadLevel').value='3';el('cadRack').value='4.5'
+ }
+ function preview(){
+   if(!doc)return
+   result=null;el('cadAdd').disabled=true
+   el('cadPreview').replaceChildren();el('cadCount').textContent=''
+   const skipped=doc.groups.reduce((n,g)=>n+g.skipped,0)
+   const omitted=doc.groups.filter(g=>mapping.get(g.name)==='ignore').reduce((n,g)=>n+g.count,0)
+   el('cadWarn').textContent='未识别实体 '+skipped+' 个 · 忽略矩形 '+omitted+' 个。'+(skipped+omitted?'请确认未漏掉障碍物。':'')
+   try{
+     const height=el('cadHeight').valueAsNumber*10
+     const settings={height,rackHeight:el('cadRack').valueAsNumber*10,levels:el('cadLevel').valueAsNumber}
+     const {plan,rounded}=cad.convert(doc,mapping,el('cadUnit').value,name,settings)
+     const svg=el('cadPreview')
+     svg.setAttribute('viewBox',[-5,-5,plan.w+10,plan.d+10].join(' '))
+     for(const o of [{x:0,y:0,w:plan.w,d:plan.d},...plan.items]){
+       const rect=document.createElementNS('http://www.w3.org/2000/svg','rect')
+       for(const [k,v] of Object.entries({x:o.x,y:o.y,width:o.w,height:o.d,fill:palette[o.type]||'white',stroke:'#728c9f','stroke-width':.5}))rect.setAttribute(k,v)
+       svg.append(rect)
+     }
+     const m=geometry.metrics(plan)
+     el('cadCount').textContent=plan.w/10+' × '+plan.d/10+' m　·　'+m.area+' m²　·　'+m.racks+' 组货架　·　'+m.slots+' 位'
+     const missing=['inlet','outlet'].filter(t=>!plan.items.some(o=>o.type===t)).map(t=>labels[t])
+     message('将新增方案「'+plan.name+'」，共 '+plan.items.length+' 件设备。'+(rounded?rounded+' 处坐标已舍入到 0.1 m。':'')+(missing.length?'仿真前需补充'+missing.join('、')+'。':''))
+     result=plan;el('cadAdd').disabled=false
+   }catch(e){message(e.message,true)}
+ }
+ function read(text,title){
+   reset()
+   try{
+     doc=cad.parse(text);name=title.trim().slice(0,36)||'CAD 方案'
+     mapping=new Map(doc.groups.map(g=>[g.name,cad.guess(g.name)]))
+     el('cadUnit').value=cad.scales[doc.unit]?String(doc.unit):''
+     for(const g of doc.groups){
+       const row=el('cadLayers').insertRow()
+       row.insertCell().textContent=g.name
+       row.insertCell().textContent=g.count
+       row.insertCell().textContent=g.skipped?g.skipped+' · '+[...g.types].join(', '):'0'
+       const select=document.createElement('select')
+       select.setAttribute('aria-label',g.name+' 图层映射')
+       for(const [key,label] of Object.entries(labels))select.add(new Option(label,key))
+       select.value=mapping.get(g.name)
+       select.onchange=()=>{mapping.set(g.name,select.value);preview()}
+       row.insertCell().append(select)
+     }
+     const b=doc.shapes.find(s=>mapping.get(s.layer)==='boundary')
+     if(b?.h)el('cadHeight').value=b.h/10
+     preview()
+   }catch(e){message(e.message,true)}
+ }
+ el('cadOpen').onclick=()=>{reset();ticket++;message('选择本地 DXF 文件或读取内置示例。');modal.showModal()}
+ el('cadClose').onclick=()=>modal.close()
+ el('cadChoose').onclick=()=>input.click()
+ input.onchange=async()=>{
+   const file=input.files[0];if(!file)return
+   input.value='';const id=++ticket;reset()
+   try{
+     if(!/\.dxf$/i.test(file.name)||file.size>8*1024*1024)throw Error('请选择不超过 8 MB 的 ASCII DXF 文件。')
+     const bytes=await file.arrayBuffer()
+     if(ticket!==id)return
+     let text
+     try{text=new TextDecoder('utf-8',{fatal:true}).decode(bytes)}
+     catch{text=new TextDecoder('gb18030').decode(bytes)}
+     read(text,file.name.slice(0,-4))
+   }catch(e){message(e.message,true)}
+ }
+ el('cadDemo').onclick=()=>{ticket++;read(cad.write(sample),'DXF · 示例仓库')}
+ for(const key of ['cadUnit','cadHeight','cadLevel','cadRack'])el(key).oninput=preview
+ el('cadAdd').onclick=()=>{
+   if(!result)return
+   if(append(result))modal.close()
+   else message('未添加，请检查方案数量是否达到 20 套。',true)
+ }
+ el('cadOut').onclick=()=>{
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob([cad.write(current(),el('outUnit').value)],{type:'application/dxf'}))
+   a.download='LoopFork-'+current().name.replace(/[^\p{L}\p{N}_-]/gu,'_')+'.dxf'
+   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+ }
+}
+
 // Distances in decimetres. One tick = 0.25 s. A movement covers 0.25 m.
 const metricFlow=(()=>{
  const step=2.5
@@ -1356,7 +1620,7 @@ function makePlanner3D(canvas){
 
 function launchPlanner(host){
  const root=host.attachShadow({mode:'open'})
- root.innerHTML="<style>\n*{box-sizing:border-box} :host{display:block;color:#20374b;font:14px Arial,\"Microsoft YaHei\",sans-serif}\nbutton,select,input{font:inherit;color:inherit;background:white;border:1px solid #d3dfe7;border-radius:7px;padding:8px;min-width:0}\nbutton,select{cursor:pointer}button:hover{border-color:#0c8c7e;background:#f0faf8}button:disabled{opacity:.45;cursor:default}\n.on,.on:hover,.primary,.primary:hover{background:#087d73;color:white;border-color:#087d73}\n.row,nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap}nav{justify-content:space-between;margin:14px 0}\n.wrap{max-width:1800px;margin:auto;padding:0 2%}h2,h3,p{margin:0}h2{font-size:21px}h3{font-size:15px;margin-bottom:12px}p,small{font-size:12px;color:#627589;line-height:1.75}\narticle{display:grid;grid-template-columns:185px minmax(0,1fr) 256px;gap:12px}\n.panel{background:white;border:1px solid #d9e2eb;border-radius:13px;overflow:hidden}\naside{padding:16px}.wide{width:100%}hr{border:0;border-top:1px solid #e1e8ef;margin:15px 0}\n#tools button{display:flex;align-items:center;width:100%;gap:10px;margin-top:7px;text-align:left}\n#tools i{width:22px;height:17px;border-radius:3px;flex:none;box-shadow:inset 0 0 0 1px #0001}\n#tools .on i{border:1px solid white}\n#stats{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 0;background:white}\n#stats div{padding-left:14px;border-right:1px solid #e1e8ef}#stats div:last-child{border:0}#stats b{display:block;font-size:21px;line-height:1.5}\nsection{display:flex;flex-direction:column}\n#surface{position:relative;flex:1;min-height:410px;background:#eaf0f5;overflow:hidden}\nsvg,canvas{width:100%;height:100%;display:block;position:absolute;inset:0;touch-action:none;user-select:none}\nsvg{cursor:crosshair}canvas{cursor:grab} [hidden]{display:none!important}\n#message{padding:10px 14px;min-height:42px;font-size:13px;color:#176c63;line-height:1.6}\n#message.warn{color:#a33622;background:#fff3ed}\n.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}\nlabel{font-size:12px;color:#627589}label input{display:block;width:100%;margin-top:4px;font-size:14px;color:#13293b}\nlabel input[type=checkbox]{display:inline;width:auto;accent-color:#087d73}\n#ops button{flex:1}#remove{color:#b34035}#compare{margin:12px 0;padding:14px 16px;overflow:auto}\ntable{width:100%;border-collapse:collapse;text-align:right;font-size:13px;white-space:nowrap}\ntd,th{padding:8px 12px;border-top:1px solid #e2e8ef}th{font-size:12px;color:#647688}td:first-child,th:first-child{text-align:left}\n.active{color:#087d73;background:#eff9f7;font-weight:bold}#planList{max-width:170px}#hint{padding-bottom:20px}\n@media(max-width:1050px){article{grid-template-columns:150px minmax(0,1fr) 210px}aside{padding:10px}#stats b{font-size:17px}}\n@media(max-width:820px){article{grid-template-columns:1fr}#tools{display:flex;gap:4px;flex-wrap:wrap}#tools button{width:auto}#surface{min-height:320px}#stats div{padding-left:6px}#stats small{font-size:10px}#stats b{font-size:15px}}\n#flowRight strong{display:block;font-size:20px;margin:4px 0 10px;color:#087d73}\n#flowLeft select{margin:4px 0 12px}#timeline{padding:12px 15px}#seek{flex:1;min-width:65px;accent-color:#087d73}\n#simTable{margin:12px 0;padding:14px 16px;overflow:auto}#simTable p{margin-top:10px}\n#badRacks{max-height:68px;overflow:auto}#carList p{margin:4px 0}#carList b{color:#087d73}\n.running #left,.running #right,.running #compare,.running #message,.running #newPlan,.running #deletePlan,.running #clonePlan{display:none}\n.running #floor{cursor:default;pointer-events:none}\n#simulate{border-color:#087d73;color:#087d73;font-weight:bold}#simulate.on{color:white}\n</style>\n<div id=\"wrap\" class=\"wrap\">\n<nav><div class=\"row\"><h2>仓库规划</h2><select id=\"planList\" aria-label=\"切换方案\"></select><button id=\"newPlan\">新建</button><button id=\"clonePlan\">复制方案</button><button id=\"deletePlan\">移除</button></div>\n<div class=\"row\"><button id=\"top\" class=\"on\">平面编辑</button><button id=\"orbit\">三维预览</button><button id=\"simulate\">运行仿真</button></div>\n<div class=\"row\"><button id=\"load\">导入方案</button><input type=\"file\" id=\"upload\" accept=\".json\" hidden><button class=\"primary\" id=\"save\">导出全部方案</button></div></nav>\n<article><aside class=\"panel\" id=\"flowLeft\" hidden><h3>仿真参数</h3>\n<label>车辆所需净宽<select id=\"widthAGV\" class=\"wide\"><option value=\"8\">0.8 米</option><option value=\"10\">1.0 米</option><option value=\"12\" selected>1.2 米</option><option value=\"16\">1.6 米</option></select></label>\n<label>AGV 数量<select id=\"fleetAGV\" class=\"wide\"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option></select></label>\n<label><input type=\"checkbox\" id=\"net\"> 平面显示可达路网</label><hr><h3>作业批次</h3><p>30 托入库，随后按原货位拣选出库。库容不足时分批执行。</p><hr>\n<p>行驶速度　1 m/s<br>货架交接　5 秒<br>出库卸货　8 秒<br>网格间距　0.25 m</p>\n<hr><button id=\"trips\" class=\"wide\">导出任务 CSV</button>\n</aside>\n\n<aside class=\"panel\" id=\"left\"><h3>设备库</h3><div id=\"tools\"></div><hr>\n<h3>绘图设置</h3>\n<div class=\"row\"><label>单位</label><select id=\"unit\" aria-label=\"单位\"><option value=\"10\">米 m</option><option value=\"0.1\">厘米 cm</option></select></div>\n<div class=\"row\" style=\"margin:8px 0\"><label>网格</label><select id=\"step\" aria-label=\"吸附间距\"><option value=\"1\">0.1 m</option><option value=\"5\" selected>0.5 m</option><option value=\"10\">1 m</option></select></div>\n<label><input type=\"checkbox\" id=\"align\" checked> 边缘自动对齐</label><hr>\n<div class=\"row\"><button id=\"undo\">↶ 撤销</button><button id=\"redo\">↷ 重做</button></div>\n<p style=\"margin-top:10px\">拖动设备调整位置。按 R 旋转，Delete 删除，Esc 退出放置。</p></aside>\n<section class=\"panel\"><div id=\"stats\"></div><div id=\"surface\"><svg id=\"floor\" xmlns=\"http://www.w3.org/2000/svg\"></svg><canvas id=\"space\" hidden></canvas></div><div id=\"message\" role=\"status\"></div><div id=\"timeline\" hidden><div class=\"row\"><button class=\"primary\" id=\"go\">▶ 播放</button><button id=\"restart\">复位</button>\n<input type=\"range\" min=\"0\" step=\"1\" id=\"seek\" aria-label=\"自由布局仿真进度\">\n<span id=\"timer\"></span><select id=\"pace\" aria-label=\"回放倍速\"><option value=\"1\">1×</option><option value=\"8\">8×</option><option value=\"32\" selected>32×</option><option value=\"128\">128×</option></select></div>\n<div class=\"row\" style=\"justify-content:space-between;margin-top:10px\"><b id=\"stocks\"></b><small>蓝 · 空车　橙 · 载货　红 · 不可达</small></div></div>\n</section>\n<aside class=\"panel\" id=\"right\"><h3>仓库属性</h3><label>方案名称<input id=\"name\" maxlength=\"36\"></label>\n<div class=\"fields\" style=\"margin-top:8px\"><label>长度<input id=\"w\" type=\"number\"></label><label>宽度<input id=\"d\" type=\"number\"></label><label>净高<input id=\"h\" type=\"number\"></label><button id=\"size\" style=\"align-self:end\">应用尺寸</button></div><hr>\n<h3 id=\"title\">设备属性</h3><p id=\"empty\">选中设备后，可修改其坐标和尺寸。</p>\n<div id=\"props\"><div class=\"fields\" id=\"inputs\"></div><button id=\"apply\" class=\"primary wide\">应用属性</button>\n<div class=\"row\" id=\"ops\" style=\"margin-top:9px\"><button id=\"rotate\">旋转</button><button id=\"copy\">复制</button><button id=\"remove\">删除</button></div></div></aside>\n<aside class=\"panel\" id=\"flowRight\" hidden><h3>作业结果</h3>\n<small>可达 / 名义货位</small><strong id=\"reachable\"></strong><p id=\"badRacks\"></p><hr>\n<small>末托发运</small><strong id=\"shipment\"></strong>\n<small>全部车辆回站</small><strong id=\"finish\"></strong>\n<small>总行驶里程</small><strong id=\"travel\"></strong>\n<hr><h3>车辆状态</h3><div id=\"carList\"></div></aside>\n</article><div id=\"simTable\" class=\"panel\" hidden><div class=\"row\" style=\"justify-content:space-between;margin-bottom:9px\"><h3 style=\"margin:0\">同参数方案对比</h3><div><button id=\"allPlans\">计算全部方案</button> <button id=\"simCSV\">导出对比 CSV</button></div></div>\n<table><thead><tr><th>方案</th><th>名义货位</th><th>可达货位</th><th>里程 m</th><th>末托发运 s</th><th>全车回站 s</th></tr></thead><tbody id=\"simRows\"></tbody></table>\n<p>使用各方案的首个入库口和首个出库口。AGV 从入库口发车，冲突时推迟发车。平面图绿点为交接点。可达性仅按网格、方形净宽与货架长边判定。</p></div>\n\n<div id=\"compare\" class=\"panel\"><div class=\"row\" style=\"justify-content:space-between;margin-bottom:9px\"><h3 style=\"margin:0\">方案对比</h3><button id=\"report\">导出对比 CSV</button></div>\n<table><thead><tr><th>方案</th><th>面积 m²</th><th>设备占地 m²</th><th>占地率</th><th>体积占比</th><th>货架数</th><th>名义货位</th><th>最窄排间距 m</th><th>入 / 出库口</th></tr></thead><tbody id=\"rows\"></tbody></table></div>\n<p id=\"hint\">按设备外包尺寸计算占地与体积，出入库口不计入。每层按两个货位估算。排间距只比较长边相对且投影重叠的平行货架，不扣除其他障碍物。点击“运行仿真”验证当前布局。顶部“库存仿真”保留原 8 × 5 网格实验。离开前请导出方案文件。</p>\n</div>\n"
+ root.innerHTML="<style>\n*{box-sizing:border-box} :host{display:block;color:#20374b;font:14px Arial,\"Microsoft YaHei\",sans-serif}\nbutton,select,input{font:inherit;color:inherit;background:white;border:1px solid #d3dfe7;border-radius:7px;padding:8px;min-width:0}\nbutton,select{cursor:pointer}button:hover{border-color:#0c8c7e;background:#f0faf8}button:disabled{opacity:.45;cursor:default}\n.on,.on:hover,.primary,.primary:hover{background:#087d73;color:white;border-color:#087d73}\n.row,nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap}nav{justify-content:space-between;margin:14px 0}\n.wrap{max-width:1800px;margin:auto;padding:0 2%}h2,h3,p{margin:0}h2{font-size:21px}h3{font-size:15px;margin-bottom:12px}p,small{font-size:12px;color:#627589;line-height:1.75}\narticle{display:grid;grid-template-columns:185px minmax(0,1fr) 256px;gap:12px}\n.panel{background:white;border:1px solid #d9e2eb;border-radius:13px;overflow:hidden}\naside{padding:16px}.wide{width:100%}hr{border:0;border-top:1px solid #e1e8ef;margin:15px 0}\n#tools button{display:flex;align-items:center;width:100%;gap:10px;margin-top:7px;text-align:left}\n#tools i{width:22px;height:17px;border-radius:3px;flex:none;box-shadow:inset 0 0 0 1px #0001}\n#tools .on i{border:1px solid white}\n#stats{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 0;background:white}\n#stats div{padding-left:14px;border-right:1px solid #e1e8ef}#stats div:last-child{border:0}#stats b{display:block;font-size:21px;line-height:1.5}\nsection{display:flex;flex-direction:column}\n#surface{position:relative;flex:1;min-height:410px;background:#eaf0f5;overflow:hidden}\nsvg,canvas{width:100%;height:100%;display:block;position:absolute;inset:0;touch-action:none;user-select:none}\nsvg{cursor:crosshair}canvas{cursor:grab} [hidden]{display:none!important}\n#message{padding:10px 14px;min-height:42px;font-size:13px;color:#176c63;line-height:1.6}\n#message.warn{color:#a33622;background:#fff3ed}\n.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}\nlabel{font-size:12px;color:#627589}label input{display:block;width:100%;margin-top:4px;font-size:14px;color:#13293b}\nlabel input[type=checkbox]{display:inline;width:auto;accent-color:#087d73}\n#ops button{flex:1}#remove{color:#b34035}#compare{margin:12px 0;padding:14px 16px;overflow:auto}\ntable{width:100%;border-collapse:collapse;text-align:right;font-size:13px;white-space:nowrap}\ntd,th{padding:8px 12px;border-top:1px solid #e2e8ef}th{font-size:12px;color:#647688}td:first-child,th:first-child{text-align:left}\n.active{color:#087d73;background:#eff9f7;font-weight:bold}#planList{max-width:170px}#hint{padding-bottom:20px}\n@media(max-width:1050px){article{grid-template-columns:150px minmax(0,1fr) 210px}aside{padding:10px}#stats b{font-size:17px}}\n@media(max-width:820px){article{grid-template-columns:1fr}#tools{display:flex;gap:4px;flex-wrap:wrap}#tools button{width:auto}#surface{min-height:320px}#stats div{padding-left:6px}#stats small{font-size:10px}#stats b{font-size:15px}}\n#flowRight strong{display:block;font-size:20px;margin:4px 0 10px;color:#087d73}\n#flowLeft select{margin:4px 0 12px}#timeline{padding:12px 15px}#seek{flex:1;min-width:65px;accent-color:#087d73}\n#simTable{margin:12px 0;padding:14px 16px;overflow:auto}#simTable p{margin-top:10px}\n#badRacks{max-height:68px;overflow:auto}#carList p{margin:4px 0}#carList b{color:#087d73}\n.running #left,.running #right,.running #compare,.running #message,.running #newPlan,.running #deletePlan,.running #clonePlan{display:none}\n.running #floor{cursor:default;pointer-events:none}\n#simulate{border-color:#087d73;color:#087d73;font-weight:bold}#simulate.on{color:white}\n</style>\n<div id=\"wrap\" class=\"wrap\">\n<nav><div class=\"row\"><h2>仓库规划</h2><select id=\"planList\" aria-label=\"切换方案\"></select><button id=\"newPlan\">新建</button><button id=\"clonePlan\">复制方案</button><button id=\"deletePlan\">移除</button></div>\n<div class=\"row\"><button id=\"top\" class=\"on\">平面编辑</button><button id=\"orbit\">三维预览</button><button id=\"simulate\">运行仿真</button></div>\n<div class=\"row\"><button id=\"load\">导入方案</button><input type=\"file\" id=\"upload\" accept=\".json\" hidden><button class=\"primary\" id=\"save\">导出全部方案</button></div></nav>\n<style>\n#cadDialog{width:min(900px,96vw);max-height:92vh;padding:22px;border:0;border-radius:15px;color:#17334b;box-shadow:0 15px 65px #0c294638}\n#cadDialog::backdrop{background:#112c42a1}#cadDialog h2{font-size:19px}\n.cadSplit{display:grid;grid-template-columns:1.2fr 1fr;gap:15px;margin:16px 0}\n#cadPane{height:265px;overflow:auto;border:1px solid #dce6eb;border-radius:8px}\n#cadPane td,#cadPane th{padding:5px;font-size:12px;white-space:normal;overflow-wrap:anywhere;text-align:left}\n#cadPane th{position:sticky;top:0;background:#eff5f8;z-index:1;padding:9px 6px}\n#cadPane select{padding:5px;font-size:12px}\n#cadPreview{position:static;width:100%;height:230px;border-radius:9px;background:#edf3f7;cursor:default}\n#cadCount{margin-top:10px;font-size:12px;font-weight:bold}\n#cadMessage{margin:8px 0;font-weight:bold;overflow-wrap:anywhere}\n#cadWarn{color:#8a5920}\n.cadFields{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}\n#cadUnit{display:block;width:100%;margin-top:4px;font-size:14px}\n#cadBar{padding:8px 12px;display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}\n#cadBar small{margin-left:auto}\n.running #cadBar{display:none}\n@media(max-width:750px){.cadSplit{grid-template-columns:1fr}.cadFields{grid-template-columns:1fr 1fr}#cadPane{height:180px}#cadPreview{height:145px}}\n</style>\n<div id=\"cadBar\" class=\"panel\"><b>CAD 图纸</b><button id=\"cadOpen\">导入 DXF</button><small>导出当前方案</small><select id=\"outUnit\" aria-label=\"DXF 导出单位\"><option value=\"4\">毫米</option><option value=\"5\">厘米</option><option value=\"6\">米</option></select><button id=\"cadOut\">导出 DXF</button></div>\n<dialog id=\"cadDialog\">\n<div class=\"row\" style=\"justify-content:space-between\"><h2>导入 CAD 平面图</h2><button id=\"cadClose\">关闭</button></div>\n<p>仅在本地读取 ASCII DXF 的模型空间。请选择一个平行于坐标轴的矩形作为仓库边界。</p>\n<hr><div class=\"row\"><button id=\"cadChoose\" class=\"primary\">选择 DXF 文件</button><input type=\"file\" id=\"cadFile\" accept=\".dxf\" hidden><button id=\"cadDemo\">读取内置示例</button><small>支持闭合矩形多段线或四条独立直线围成的矩形。</small></div>\n<div class=\"cadFields\">\n<label>图纸单位<select id=\"cadUnit\"><option value=\"\">请选择单位</option><option value=\"4\">毫米 mm</option><option value=\"5\">厘米 cm</option><option value=\"6\">米 m</option></select></label>\n<label>仓库净高 m<input id=\"cadHeight\" type=\"number\" step=\"0.1\" value=\"7\"></label>\n<label>默认货架高度 m<input id=\"cadRack\" type=\"number\" step=\"0.1\" value=\"4.5\"></label>\n<label>默认层数<input id=\"cadLevel\" type=\"number\" min=\"1\" max=\"20\" value=\"3\"></label></div>\n<div class=\"cadSplit\">\n<div id=\"cadPane\"><table><thead><tr><th>原图层</th><th>矩形</th><th>跳过</th><th>映射为</th></tr></thead><tbody id=\"cadLayers\"></tbody></table></div>\n<div><svg id=\"cadPreview\"></svg><div id=\"cadCount\"></div></div></div>\n<p>默认高度和层数只用于缺少 LoopFork 扩展数据的设备。文字、块、圆弧、倾斜轮廓等不参与建模。</p>\n<p id=\"cadWarn\"></p><div class=\"row\" style=\"justify-content:space-between\"><p id=\"cadMessage\" role=\"status\"></p><button class=\"primary\" id=\"cadAdd\" disabled>新增为方案</button></div>\n</dialog>\n\n<article><aside class=\"panel\" id=\"flowLeft\" hidden><h3>仿真参数</h3>\n<label>车辆所需净宽<select id=\"widthAGV\" class=\"wide\"><option value=\"8\">0.8 米</option><option value=\"10\">1.0 米</option><option value=\"12\" selected>1.2 米</option><option value=\"16\">1.6 米</option></select></label>\n<label>AGV 数量<select id=\"fleetAGV\" class=\"wide\"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option></select></label>\n<label><input type=\"checkbox\" id=\"net\"> 平面显示可达路网</label><hr><h3>作业批次</h3><p>30 托入库，随后按原货位拣选出库。库容不足时分批执行。</p><hr>\n<p>行驶速度　1 m/s<br>货架交接　5 秒<br>出库卸货　8 秒<br>网格间距　0.25 m</p>\n<hr><button id=\"trips\" class=\"wide\">导出任务 CSV</button>\n</aside>\n\n<aside class=\"panel\" id=\"left\"><h3>设备库</h3><div id=\"tools\"></div><hr>\n<h3>绘图设置</h3>\n<div class=\"row\"><label>单位</label><select id=\"unit\" aria-label=\"单位\"><option value=\"10\">米 m</option><option value=\"0.1\">厘米 cm</option></select></div>\n<div class=\"row\" style=\"margin:8px 0\"><label>网格</label><select id=\"step\" aria-label=\"吸附间距\"><option value=\"1\">0.1 m</option><option value=\"5\" selected>0.5 m</option><option value=\"10\">1 m</option></select></div>\n<label><input type=\"checkbox\" id=\"align\" checked> 边缘自动对齐</label><hr>\n<div class=\"row\"><button id=\"undo\">↶ 撤销</button><button id=\"redo\">↷ 重做</button></div>\n<p style=\"margin-top:10px\">拖动设备调整位置。按 R 旋转，Delete 删除，Esc 退出放置。</p></aside>\n<section class=\"panel\"><div id=\"stats\"></div><div id=\"surface\"><svg id=\"floor\" xmlns=\"http://www.w3.org/2000/svg\"></svg><canvas id=\"space\" hidden></canvas></div><div id=\"message\" role=\"status\"></div><div id=\"timeline\" hidden><div class=\"row\"><button class=\"primary\" id=\"go\">▶ 播放</button><button id=\"restart\">复位</button>\n<input type=\"range\" min=\"0\" step=\"1\" id=\"seek\" aria-label=\"自由布局仿真进度\">\n<span id=\"timer\"></span><select id=\"pace\" aria-label=\"回放倍速\"><option value=\"1\">1×</option><option value=\"8\">8×</option><option value=\"32\" selected>32×</option><option value=\"128\">128×</option></select></div>\n<div class=\"row\" style=\"justify-content:space-between;margin-top:10px\"><b id=\"stocks\"></b><small>蓝 · 空车　橙 · 载货　红 · 不可达</small></div></div>\n</section>\n<aside class=\"panel\" id=\"right\"><h3>仓库属性</h3><label>方案名称<input id=\"name\" maxlength=\"36\"></label>\n<div class=\"fields\" style=\"margin-top:8px\"><label>长度<input id=\"w\" type=\"number\"></label><label>宽度<input id=\"d\" type=\"number\"></label><label>净高<input id=\"h\" type=\"number\"></label><button id=\"size\" style=\"align-self:end\">应用尺寸</button></div><hr>\n<h3 id=\"title\">设备属性</h3><p id=\"empty\">选中设备后，可修改其坐标和尺寸。</p>\n<div id=\"props\"><div class=\"fields\" id=\"inputs\"></div><button id=\"apply\" class=\"primary wide\">应用属性</button>\n<div class=\"row\" id=\"ops\" style=\"margin-top:9px\"><button id=\"rotate\">旋转</button><button id=\"copy\">复制</button><button id=\"remove\">删除</button></div></div></aside>\n<aside class=\"panel\" id=\"flowRight\" hidden><h3>作业结果</h3>\n<small>可达 / 名义货位</small><strong id=\"reachable\"></strong><p id=\"badRacks\"></p><hr>\n<small>末托发运</small><strong id=\"shipment\"></strong>\n<small>全部车辆回站</small><strong id=\"finish\"></strong>\n<small>总行驶里程</small><strong id=\"travel\"></strong>\n<hr><h3>车辆状态</h3><div id=\"carList\"></div></aside>\n</article><div id=\"simTable\" class=\"panel\" hidden><div class=\"row\" style=\"justify-content:space-between;margin-bottom:9px\"><h3 style=\"margin:0\">同参数方案对比</h3><div><button id=\"allPlans\">计算全部方案</button> <button id=\"simCSV\">导出对比 CSV</button></div></div>\n<table><thead><tr><th>方案</th><th>名义货位</th><th>可达货位</th><th>里程 m</th><th>末托发运 s</th><th>全车回站 s</th></tr></thead><tbody id=\"simRows\"></tbody></table>\n<p>使用各方案的首个入库口和首个出库口。AGV 从入库口发车，冲突时推迟发车。平面图绿点为交接点。可达性仅按网格、方形净宽与货架长边判定。</p></div>\n\n<div id=\"compare\" class=\"panel\"><div class=\"row\" style=\"justify-content:space-between;margin-bottom:9px\"><h3 style=\"margin:0\">方案对比</h3><button id=\"report\">导出对比 CSV</button></div>\n<table><thead><tr><th>方案</th><th>面积 m²</th><th>设备占地 m²</th><th>占地率</th><th>体积占比</th><th>货架数</th><th>名义货位</th><th>最窄排间距 m</th><th>入 / 出库口</th></tr></thead><tbody id=\"rows\"></tbody></table></div>\n<p id=\"hint\">按设备外包尺寸计算占地与体积，出入库口不计入。每层按两个货位估算。排间距只比较长边相对且投影重叠的平行货架，不扣除其他障碍物。点击“运行仿真”验证当前布局。顶部“库存仿真”保留原 8 × 5 网格实验。离开前请导出方案文件。</p>\n</div>\n"
  const el=id=>root.getElementById(id), svg=el('floor'), G=geometry
  const clone=v=>JSON.parse(JSON.stringify(v))
  const palette={rack:'#385875',pillar:'#8895a1',pallet:'#d8a05d',inlet:'#06897d',outlet:'#ca642b'}
@@ -1432,6 +1696,13 @@ function launchPlanner(host){
    if(!running&&is3D)toggle(false)
    else refresh()
  }
+ mountCad({el,current,sample:demo,append(plan){
+   const next=clone(state)
+   next.index=next.plans.push(plan)-1
+   tool='';drag=null
+   if(is3D)toggle(false)
+   return commit(next,-1)
+ }})
  host.stopFlow=flow.stop
  function refresh(recalculate=true){
    const p=current(),o=p.items[selected],m=G.metrics(p)
@@ -1609,7 +1880,7 @@ function launchPlanner(host){
  }
  el('top').onclick=()=>toggle(false);el('orbit').onclick=()=>toggle(true)
  window.addEventListener('keydown',e=>{
-   if(running||host.hidden||e.ctrlKey||e.metaKey||drag||['INPUT','SELECT'].includes(root.activeElement?.tagName))return
+   if(running||host.hidden||el("cadDialog").open||e.ctrlKey||e.metaKey||drag||['INPUT','SELECT'].includes(root.activeElement?.tagName))return
    if(e.key==='Escape')use('')
    if(selected>=0&&e.key==='Delete')el('remove').click()
    if(selected>=0&&e.key.toLowerCase()==='r')el('rotate').click()
