@@ -78,6 +78,33 @@ const geometry=(()=>{
     }
     return a
   }
-  return {names,types,isGate,overlap,check,metrics,move,closestRows}
+  function bounds(items){
+    const x=Math.min(...items.map(o=>o.x)),y=Math.min(...items.map(o=>o.y))
+    return {x,y,w:Math.max(...items.map(o=>o.x+o.w))-x,d:Math.max(...items.map(o=>o.y+o.d))-y}
+  }
+  function alignGroup(items,side){
+    const b=bounds(items)
+    for(const o of items){
+      if(side==='left')o.x=b.x
+      if(side==='right')o.x=b.x+b.w-o.w
+      if(side==='top')o.y=b.y
+      if(side==='bottom')o.y=b.y+b.d-o.d
+    }
+  }
+  // Counts include the original group. Gaps are measured edge to edge.
+  function arrayPlan(p,items,rows,cols,gapX,gapY){
+    if(!items.length||![rows,cols].every(Number.isSafeInteger)||Math.min(rows,cols)<1||rows*cols<2)
+      return {error:'行、列需要正整数，至少生成两组（含原组）。'}
+    if(![gapX,gapY].every(Number.isSafeInteger)||Math.min(gapX,gapY)<0)
+      return {error:'净距不能为负，最小精度 0.1 米。'}
+    if(p.items.length+(rows*cols-1)*items.length>300)return {error:'单方案最多 300 件设备。'}
+    const {w,d}=bounds(items),copies=[]
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+      if(!r&&!c)continue
+      for(const o of items)copies.push({...o,x:o.x+c*(w+gapX),y:o.y+r*(d+gapY)})
+    }
+    return {copies,error:check({...p,items:p.items.concat(copies)})}
+  }
+  return {bounds,alignGroup,arrayPlan,names,types,isGate,overlap,check,metrics,move,closestRows}
 })()
 if(typeof module!=='undefined')module.exports=geometry

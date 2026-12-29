@@ -56,11 +56,28 @@ nav{margin:9px 0}
  #tools button{padding:7px;margin-top:5px}
 }
 @media(max-width:820px){#surface{flex:none;height:55vh}#flowRight{max-height:400px;overflow:auto}}
+#arrayDialog{width:min(510px,92vw);border:0;border-radius:14px;padding:22px;color:#20374b}
+#arrayDialog::backdrop{background:#10253780}
+#arrayMap{position:static;height:210px;background:#edf3f7;border-radius:8px;cursor:default}
+#arrayStatus{margin:8px 0;min-height:24px;font-size:13px}
+#arrayStatus.warn{color:#ad3f28}
+#groupTools button{font-size:13px}
+#arrayOpen{margin:3px 0 10px;color:#087d73;border-color:#80b8b0}
+#groupTools p{margin-bottom:10px}
 </style>
 <div id="wrap" class="wrap">
 <nav><div class="row"><h2>仓库规划</h2><select id="planList" aria-label="切换方案"></select><button id="rename">重命名</button><input id="name" maxlength="36" aria-label="方案名称" hidden><button id="newPlan">新建</button><button id="clonePlan">复制方案</button><button id="deletePlan">移除</button></div>
 <div class="row"><button id="top" class="on">平面编辑</button><button id="orbit">三维预览</button><span class="row" id="zoomControls"><button id="smaller" aria-label="缩小">−</button><button id="fit" title="恢复全景">全景</button><button id="larger" aria-label="放大">＋</button></span></div>
 <div class="row"><button id="load">导入方案</button><input type="file" id="upload" accept=".json" hidden><button class="primary" id="save">导出全部方案</button></div></nav>
+<dialog id="arrayDialog" aria-labelledby="arrayTitle">
+<h2 id="arrayTitle">阵列复制</h2><p style="margin:8px 0 14px">以选区为左上角，向右、向下排列。行列数包含原组，净距从上一组边缘起算。</p>
+<div class="fields">
+<label>行数 ↓<input type="number" id="repeatRows" min="1" value="2"></label>
+<label>列数 →<input type="number" id="repeatCols" min="1" value="3"></label>
+<label>水平净距（米）<input type="number" id="gapX" min="0" step="0.1" value="1.5"></label>
+<label>垂直净距（米）<input type="number" id="gapY" min="0" step="0.1" value="2"></label></div>
+<svg id="arrayMap" aria-label="阵列预览"></svg><p id="arrayStatus" role="status"></p>
+<div class="row" style="justify-content:flex-end"><button id="arrayCancel">取消</button><button class="primary" id="arrayApply">确认复制</button></div></dialog>
 <!--CAD-->
 <!--HISTORY-->
 <article><aside class="panel" id="flowLeft" hidden><h3>仿真参数</h3>
@@ -75,9 +92,9 @@ nav{margin:9px 0}
 <h3>绘图设置</h3>
 <div class="row"><label>单位</label><select id="unit" aria-label="单位"><option value="10">米 m</option><option value="0.1">厘米 cm</option></select></div>
 <div class="row" style="margin:8px 0"><label>网格</label><select id="step" aria-label="吸附间距"><option value="1">0.1 m</option><option value="5" selected>0.5 m</option><option value="10">1 m</option></select></div>
-<label><input type="checkbox" id="align" checked> 边缘自动对齐</label><hr>
+<label><input type="checkbox" id="align" checked> 边缘自动对齐</label><br><label><input id="dimensions" type="checkbox" checked> 标注选区尺寸</label><hr>
 <div class="row"><button id="undo">↶ 撤销</button><button id="redo">↷ 重做</button></div>
-<p style="margin-top:10px">滚轮缩放，拖空白平移。按 R 旋转，Delete 删除，Esc 退出放置。</p></aside>
+<p style="margin-top:10px">Shift 点选或拖框多选。滚轮缩放，拖空白平移。按 R 旋转，Delete 删除，Esc 退出放置。</p></aside>
 <section class="panel"><div id="surface"><svg id="floor" xmlns="http://www.w3.org/2000/svg"></svg><canvas id="space" hidden></canvas></div><div id="message" role="status"></div><div id="timeline" hidden><div class="row"><button class="primary" id="go">▶ 播放</button><button id="restart">复位</button>
 <input type="range" min="0" step="1" id="seek" aria-label="自由布局仿真进度">
 <span id="timer"></span><select id="pace" aria-label="回放倍速"><option value="1">1×</option><option value="8">8×</option><option value="32" selected>32×</option><option value="128">128×</option></select></div>
@@ -86,6 +103,10 @@ nav{margin:9px 0}
 <aside class="panel" id="right"><h3>仓库属性</h3>
 <div class="fields" style="margin-top:8px"><label>长度<input id="w" type="number"></label><label>宽度<input id="d" type="number"></label><label>净高<input id="h" type="number"></label><button id="size" style="align-self:end">应用尺寸</button></div><hr>
 <h3 id="title">设备属性</h3><p id="empty">选中设备后，可修改其坐标和尺寸。</p>
+<button class="wide" id="arrayOpen">阵列复制</button>
+<div id="groupTools" hidden><p id="groupSize"></p>
+<div class="fields"><button data-side="left">左对齐</button><button data-side="right">右对齐</button><button data-side="top">顶对齐</button><button data-side="bottom">底对齐</button></div>
+<button id="deleteGroup" class="wide" style="color:#ae3426">删除所选设备</button></div>
 <div id="props"><div class="fields" id="inputs"></div><button id="apply" class="primary wide">应用属性</button>
 <div class="row" id="ops" style="margin-top:9px"><button id="rotate">旋转</button><button id="copy">复制</button><button id="remove">删除</button></div></div></aside>
 <aside class="panel" id="flowRight" hidden><div class="row"><button class="on" id="results">作业结果</button><button id="inventoryTab">在架库存</button></div>

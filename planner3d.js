@@ -14,7 +14,7 @@ function makePlanner3D(canvas){
    for(let y=10;y<p.d;y+=10)box(p.w/2,y,.01,p.w,.16,.02,0xb2c1cb)
    plan.items.forEach((o,i)=>{
      const {x,y,w,d,h,type,levels}=o,X=x+w/2,Y=y+d/2
-     if(i===selected)box(X,Y,.05,w+2,d+2,.08,0x00b89b)
+     if(selected instanceof Set?selected.has(i):i===selected)box(X,Y,.05,w+2,d+2,.08,0x00b89b)
      if(type==='rack'){
        const v=d>w,a=v?d:w,b=v?w:d
        const blocked=flowMode?.racks.some(r=>r.id===i&&r.stop<0)

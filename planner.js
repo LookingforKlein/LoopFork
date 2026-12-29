@@ -23,24 +23,30 @@ function launchPlanner(host){
  el('inputs').innerHTML=Object.entries(fields).map(([k,n])=>'<label>'+n+'<input type="number" id="o'+k+'"></label>').join('')
  const nameOf=(item,i)=>G.names[item.type]+' '+String(i+1).padStart(2,'0')
  const note=(text,bad=false)=>{el('message').textContent=text;el('message').className=bad?'warn':''}
- function commit(next,pick=selected){
+ let selection=new Set([0]),box=null
+ function select(ids){
+   selection=new Set(typeof ids==='number'?(ids<0?[]:[ids]):ids)
+   selected=selection.values().next().value??-1
+ }
+ const chosen=()=>[...selection].map(i=>current().items[i])
+ function commit(next,pick=selection){
    if(next.plans.length>20){note('单文件最多保存 20 套方案',true);return false}
    for(const p of next.plans){
      const issue=G.check(p)
      if(issue){paint();note(issue+'，本次修改未生效。',true);return false}
    }
    past.push(state);if(past.length>60)past.shift()
-   future=[];state=next;selected=pick;refresh()
+   future=[];state=next;select(pick);refresh()
    return true
  }
- function edit(change,pick=selected){
+ function edit(change,pick=selection){
    const next=clone(state)
    change(next.plans[next.index])
    return commit(next,pick)
  }
  function undo(from,to){
    if(!from.length)return
-   to.push(state);state=from.pop();selected=-1;drag=null;refresh()
+   to.push(state);state=from.pop();select(-1);drag=null;refresh()
  }
  el('undo').onclick=()=>undo(past,future)
  el('redo').onclick=()=>undo(future,past)
@@ -48,16 +54,18 @@ function launchPlanner(host){
    if(is3D)toggle(false)
    tool=type
    for(const b of el('tools').children)b.classList.toggle('on',b.dataset.kind===type)
+   if(type==='box')return note('拖框完整圈住设备，松开后可一起移动、对齐或复制。')
+   if(!type&&selection.size>1)return note('已选 '+selection.size+' 件。拖动任意选中设备整体移动，Shift 点选增减，Esc 取消。')
    if(type==='erase')return note('点击要删除的设备，按 Esc 退出。')
    if(type==='pallet'||(!type&&current().items[selected]?.type==='pallet'))
      return note('占位托盘模拟地面堆货，会占地、挡路。搬运任务由默认批次或 Excel 订单生成。')
    if(!type&&!current().items.length)return note('先放货架，再在墙边放入库口和出库口。货架长边请留出通道。')
-   note(type?'点击仓库内放置'+G.names[type]+(G.isGate({type})?'，自动吸附到最近的墙边。':'，可连续放置。'):'拖动设备移动，或在右侧精确输入坐标。')
+   note(type?'点击仓库内放置'+G.names[type]+(G.isGate({type})?'，自动吸附到最近的墙边。':'，可连续放置。'):'拖动设备移动。按 Shift 点选多件或拖框，选中后可在右侧阵列复制。')
  }
- for(const type of ['',...G.types,'erase']){
+ for(const type of ['','box',...G.types,'erase']){
    const b=document.createElement('button')
    b.dataset.kind=type
-   b.innerHTML=type==='erase'?'×　删除设备':type?'<i style="background:'+palette[type]+'"></i>'+G.names[type]:'↖　选择 / 移动'
+   b.innerHTML=type==='box'?'▧　框选设备':type==='erase'?'×　删除设备':type?'<i style="background:'+palette[type]+'"></i>'+G.names[type]:'↖　选择 / 移动'
    b.onclick=()=>use(type);el('tools').append(b)
  }
  const fmt=n=>Number((n/factor()).toFixed(2))
@@ -76,7 +84,7 @@ function launchPlanner(host){
  }
  const flow=mountFlow({el,restore,plans:()=>state.plans,current,three:()=>is3D?render:null})
  function layoutMode(on){
-   running=on;drag=null;tool='';selected=-1
+   running=on;drag=null;tool='';select(-1)
    el('wrap').classList.toggle('running',on)
    document.getElementById('simulate').classList.toggle('on',on)
    document.getElementById('simulate').textContent=on?'返回编辑':'运行仿真'
@@ -105,7 +113,15 @@ function launchPlanner(host){
    el('name').value=p.name
    for(const k of ['w','d','h'])setField(k,p[k])
    el('title').textContent=o?nameOf(o,selected)+' · '+(factor()===10?'m':'cm'):'设备属性'
-   el('empty').hidden=!!o;el('props').hidden=!o
+   const multi=selection.size>1
+   el('empty').hidden=!!o;el('props').hidden=!o||multi
+   el('arrayOpen').hidden=!o||is3D
+   el('groupTools').hidden=!multi||is3D
+   if(multi){
+     const b=G.bounds(chosen())
+     el('title').textContent='已选 '+selection.size+' 件设备'
+     el('groupSize').textContent='选区 '+fmt(b.w)+' × '+fmt(b.d)+(factor()===10?' m':' cm')+' · 按选区边缘对齐'
+   }
    if(o)for(const k in fields){
      setField('o'+k,o[k],k==='levels')
      el('o'+k).parentElement.hidden=k==='levels'&&o.type!=='rack'
@@ -123,7 +139,7 @@ function launchPlanner(host){
      if(recalculate)flow.compute();else flow.update()
      return
    }
-   if(is3D){for(const b of el('tools').children)b.classList.remove('on');render(p,selected);note('拖动旋转 · 滚轮缩放 · 双击复位。返回平面编辑可移动设备。')}
+   if(is3D){for(const b of el('tools').children)b.classList.remove('on');render(p,selection);note('拖动旋转 · 滚轮缩放 · 双击复位。返回平面编辑可移动设备。')}
    else{paint();use(tool)}
  }
  function stats(p){
@@ -152,7 +168,7 @@ function launchPlanner(host){
  el('larger').onclick=()=>zoom(1.25)
  el('smaller').onclick=()=>zoom(.8)
  el('fit').onclick=()=>zoom(0)
- svg.onwheel=e=>{e.preventDefault();if(!drag)zoom(Math.exp(-e.deltaY*.0015),xy(e))}
+ svg.onwheel=e=>{e.preventDefault();if(!drag&&!box)zoom(Math.exp(-e.deltaY*.0015),xy(e))}
  svg.oncontextmenu=e=>e.preventDefault()
  function paint(){
    const p=current(),s=Math.max(p.w/32,p.d/19),g=+el('step').value
@@ -162,10 +178,10 @@ function launchPlanner(host){
    out+='<rect width="'+p.w+'" height="'+p.d+'" fill="#fff"/><rect width="'+p.w+'" height="'+p.d+'" fill="url(#lines)" stroke="#638299" stroke-width=".9"/>'
    out+='<g font-family="Arial" font-size="'+s*.65+'" text-anchor="middle" fill="#48677b"><text x="'+p.w/2+'" y="'+(-.8*s)+'">'+fmt(p.w)+' '+u+'</text><text transform="translate('+(-s*.9)+' '+p.d/2+') rotate(-90)">'+fmt(p.d)+' '+u+'</text></g>'
    p.items.forEach((original,i)=>{
-     const moving=drag&&i===selected,o=moving?drag.item:original
-     const {x,y,w,d,type}=o, mark=i===selected
-     const bad=moving&&p.items.some((v,n)=>n!==i&&G.overlap(o,v))
-     const col=bad?'#c43a34':palette[type],line=mark?s*.18:0
+     const moving=drag&&selection.has(i),o=moving?drag.preview[i]:original
+     const {x,y,w,d,type}=o, mark=selection.has(i)
+     const bad=moving&&drag.invalid
+     const col=bad?'#c43a34':palette[type],line=mark?Math.min(s*.18/camera.z,w/4,d/4):0
      out+='<g data-i="'+i+'" transform="translate('+x+' '+y+')" style="cursor:move"><rect width="'+w+'" height="'+d+'" rx=".6" fill="'+col+'" stroke="'+(bad?'#c43a34':'#06b8a4')+'" stroke-width="'+line+'"/>'
      if(type==='rack'){
        const vertical=d>w
@@ -186,6 +202,19 @@ function launchPlanner(host){
      out+='<g pointer-events="none"><path d="'+line+'" fill="none" stroke="#be4924" stroke-width=".85"/>'
      out+='<text x="'+(vertical?x:x+s*.4)+'" y="'+(vertical?y-s*.4:y+s*.2)+'" text-anchor="'+(vertical?'middle':'start')+'" font-size="'+s*.55+'" font-weight="bold" stroke="white" stroke-width="2" paint-order="stroke" fill="#bb491e">'+label+'</text></g>'
    }
+   if(!running&&selection.size&&el('dimensions').checked&&!box){
+     const {x,y,w,d}=G.bounds([...selection].map(i=>(drag?.preview||p.items)[i]))
+     const k=s/camera.z
+     const top=y>k*1.3?y-k*.48:y+d+k*.48
+     const side=x>k*1.3?x-k*.48:x+w+k*.48
+     out+='<g pointer-events="none" stroke="#087d73" stroke-width="'+k*.065+'">'
+     out+='<path d="M'+x+' '+top+'h'+w+'M'+side+' '+y+'v'+d+'" />'
+     for(const [a,b,angle,text] of [[x+w/2,top,0,fmt(w)],[side,y+d/2,-90,fmt(d)]]){
+       out+='<text transform="translate('+a+' '+b+') rotate('+angle+')" text-anchor="middle" dominant-baseline="central" font-size="'+k*.59+'" stroke="white" stroke-width="'+k*.25+'" paint-order="stroke" fill="#006456">'+text+' '+u+'</text>'
+     }
+     out+='</g>'
+   }
+   if(box)out+='<rect pointer-events="none" x="'+box.x+'" y="'+box.y+'" width="'+box.w+'" height="'+box.d+'" fill="#08ab95" fill-opacity=".15" stroke="#078473" vector-effect="non-scaling-stroke"/>'
    svg.innerHTML=out
  }
  function xy(e){
@@ -194,8 +223,19 @@ function launchPlanner(host){
  }
  function snap(o,x,y){return G.move(current(),o,x,y,+el('step').value,el('align').checked)}
  svg.onpointerdown=e=>{
+   const hit=Number(e.target.closest('[data-i]')?.dataset.i??-1)
+   if(!running&&e.button===0&&(tool==='box'||e.shiftKey)){
+     if(e.shiftKey&&hit>=0&&tool!=='box'){
+       const next=new Set(selection)
+       if(!next.delete(hit))next.add(hit)
+       select(next);tool='';refresh();return
+     }
+     const {x,y}=xy(e)
+     box={startX:x,startY:y,x,y,w:0,d:0,keep:e.shiftKey?[...selection]:[]}
+     svg.setPointerCapture(e.pointerId);return
+   }
    if(!running&&!tool&&e.button===0&&!e.target.closest('[data-i]')&&selected>=0){
-     selected=-1;refresh()
+     select(-1);refresh()
    }
    if(e.button===0&&running&&e.target.closest('[data-car]')){
      flow.track(e.target.closest('[data-car]').dataset.car);return
@@ -215,29 +255,80 @@ function launchPlanner(host){
      const item=snap(o,x-o.w/2,y-o.d/2)
      edit(p=>p.items.push(item),p.items.length);return
    }
-   selected=Number(e.target.closest('[data-i]')?.dataset.i??-1)
-   const o=p.items[selected];refresh()
-   if(o){svg.setPointerCapture(e.pointerId);drag={item:o,dx:x-o.x,dy:y-o.y}}
+   if(hit<0)return
+   if(!selection.has(hit))select(hit)
+   refresh()
+   svg.setPointerCapture(e.pointerId)
+   drag={start:xy(e),bounds:G.bounds(chosen()),preview:p.items}
  }
  svg.onpointermove=e=>{
+   const {x,y}=xy(e)
+   if(box){
+     box.x=Math.min(x,box.startX);box.y=Math.min(y,box.startY)
+     box.w=Math.abs(x-box.startX);box.d=Math.abs(y-box.startY)
+     paint();return
+   }
    if(pan){
-     const pos=xy(e)
-     camera.x+=pan.x-pos.x;camera.y+=pan.y-pos.y;view();return
+     camera.x+=pan.x-x;camera.y+=pan.y-y;view();return
    }
    if(!drag)return
-   const {x,y}=xy(e)
-   drag.item=snap(current().items[selected],x-drag.dx,y-drag.dy)
-   paint();note('X '+fmt(drag.item.x)+'　Y '+fmt(drag.item.y)+'　·　松开确认移动')
+   if(!drag.changed&&Math.hypot(x-drag.start.x,y-drag.start.y)*svg.getScreenCTM().a<3)return
+   const p=current(),b=drag.bounds
+   const group=selection.size>1
+   const target=group?{...p,items:p.items.filter((_,i)=>!selection.has(i))}:p
+   const dest=G.move(target,group?b:p.items[selected],b.x+x-drag.start.x,b.y+y-drag.start.y,+el('step').value,el('align').checked)
+   const dx=dest.x-b.x,dy=dest.y-b.y
+   drag.preview=p.items.map((o,i)=>selection.has(i)?{...o,x:o.x+dx,y:o.y+dy}:o)
+   drag.invalid=G.check({...p,items:drag.preview})
+   drag.changed=dx!==0||dy!==0
+   paint();note(drag.invalid||'X '+fmt(dest.x)+'　Y '+fmt(dest.y)+'　·　松开确认移动',!!drag.invalid)
  }
  svg.onpointerup=()=>{
    pan=null
+   if(box){
+     const {x,y,w,d,keep}=box
+     current().items.forEach((o,i)=>{
+       if(o.x>=x&&o.y>=y&&o.x+o.w<=x+w&&o.y+o.d<=y+d)keep.push(i)
+     })
+     box=null;tool='';select(keep);refresh();return
+   }
    if(!drag)return
-   const item=drag.item,old=current().items[selected];drag=null
-   if(old.x!==item.x||old.y!==item.y)edit(p=>p.items[selected]=item)
+   const {preview,changed}=drag;drag=null
+   if(changed)edit(p=>p.items=preview)
    else refresh()
  }
- svg.onpointercancel=()=>{pan=null;drag=null;refresh(false)}
- el('unit').onchange=refresh;el('step').onchange=paint
+ svg.onpointercancel=()=>{box=null;pan=null;drag=null;refresh(false)}
+ el('dimensions').onchange=paint
+ for(const button of root.querySelectorAll('[data-side]'))button.onclick=()=>{
+   edit(p=>G.alignGroup([...selection].map(i=>p.items[i]),button.dataset.side))
+ }
+ el('deleteGroup').onclick=()=>edit(p=>p.items=p.items.filter((_,i)=>!selection.has(i)),-1)
+ const dialog=el('arrayDialog')
+ function previewArray(){
+   const p=current()
+   const gap=id=>{const v=el(id).valueAsNumber*10;return Math.abs(v-Math.round(v))<1e-7?Math.round(v):NaN}
+   const {copies=[],error}=G.arrayPlan(p,chosen(),value('repeatRows',true),value('repeatCols',true),gap('gapX'),gap('gapY'))
+   const map=el('arrayMap')
+   map.setAttribute('viewBox',[-4,-4,p.w+8,p.d+8].join(' '))
+   function rect(o,color){return '<rect x="'+o.x+'" y="'+o.y+'" width="'+o.w+'" height="'+o.d+'" fill="'+color+'" stroke="white"/>'}
+   map.innerHTML=rect({...p,x:0,y:0},'#fff')+p.items.map((o,i)=>rect(o,selection.has(i)?'#264b66':'#beccd7')).join('')+
+     copies.map(o=>rect(o,error?'#ce593b':'#0b9a84')).join('')
+   el('arrayStatus').textContent=error||'绿色为新增 '+copies.length+' 件，完成后共选中 '+(copies.length+selection.size)+' 件。'
+   el('arrayStatus').className=error?'warn':''
+   el('arrayApply').disabled=!!error
+   return error?null:copies
+ }
+ el('arrayOpen').onclick=()=>{previewArray();dialog.showModal()}
+ dialog.oninput=previewArray
+ el('arrayCancel').onclick=()=>dialog.close()
+ el('arrayApply').onclick=()=>{
+   const copies=previewArray()
+   if(!copies)return
+   const ids=[...selection,...copies.map((_,i)=>current().items.length+i)]
+   tool=''
+   if(edit(p=>p.items.push(...copies),ids))dialog.close()
+ }
+  el('unit').onchange=refresh;el('step').onchange=paint
  el('size').onclick=()=>edit(p=>{
    const w=value('w'),d=value('d')
    for(const o of p.items)if(G.isGate(o)){
@@ -294,7 +385,7 @@ function launchPlanner(host){
      e.stopPropagation();finishName(e.key==='Escape')
    }
  }
- el('planList').onchange=()=>{state={...state,index:+el('planList').value};selected=-1;refresh()}
+ el('planList').onchange=()=>{state={...state,index:+el('planList').value};select(-1);refresh()}
  for(const id of ['newPlan','clonePlan'])el(id).onclick=()=>{
    const next=clone(state),p=clone(current())
    if(id==='newPlan')p.items=[]
@@ -337,11 +428,18 @@ function launchPlanner(host){
  }
  el('top').onclick=()=>toggle(false);el('orbit').onclick=()=>toggle(true)
  window.addEventListener('keydown',e=>{
-   if(document.getElementById("guideDialog").open||running||host.hidden||el("cadDialog").open||e.ctrlKey||e.metaKey||drag||['INPUT','SELECT'].includes(root.activeElement?.tagName))return
-   if(e.key==='Escape')use('')
+   if(dialog.open||document.getElementById("guideDialog").open||running||host.hidden||el("cadDialog").open||['INPUT','SELECT'].includes(root.activeElement?.tagName))return
+   if(e.key==='Escape'){drag=null;box=null;pan=null;tool='';select(-1);refresh();return}
+   if(drag||box||pan)return
+   if(e.ctrlKey||e.metaKey){
+     if(e.key.toLowerCase()==='z'){e.preventDefault();el(e.shiftKey?'redo':'undo').click()}
+     if(e.key.toLowerCase()==='y'){e.preventDefault();el('redo').click()}
+     return
+   }
+   if(selection.size>1){if(e.key==='Delete')el('deleteGroup').click();return}
    if(selected>=0&&e.key==='Delete')el('remove').click()
    if(selected>=0&&e.key.toLowerCase()==='r')el('rotate').click()
  })
- new ResizeObserver(()=>{if(is3D&&!host.hidden){if(running)flow.update();else render(current(),selected)}}).observe(el('surface'))
+ new ResizeObserver(()=>{if(is3D&&!host.hidden){if(running)flow.update();else render(current(),selection)}}).observe(el('surface'))
  refresh()
 }

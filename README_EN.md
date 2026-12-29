@@ -6,6 +6,12 @@
 
 Extract the archive and open LoopFork.html offline. On Windows, run desktop.py in PyCharm for an Edge or Chrome app window. The interface is in Chinese. Use 切换轻量模式 for the Canvas fallback.
 
+## v0.12 · Batch layout editing
+
+Start a blank plan and place a rack near the upper left. Choose 阵列复制 to preview a rectangular array. Counts include the source group. Gaps are in metres between group edges. Shift-click to toggle items or drag with 框选设备 to enclose a row. Move, align or delete the selection as a unit. Ctrl+Z undoes a batch and Ctrl+Y redoes it. Green dimensions show the width and depth of the selection.
+
+Use 运行仿真 for your own plan. AGV 调度实验 uses a separate layout for fleet and dispatch comparisons.
+
 ## v0.11 · Follow an order in your layout
 
 Use 重命名 to rename a plan. Zoom with the wheel, drag empty space to pan, and use 全景 to reset. Click 运行仿真 in the header, then 播放. Pick an AGV to trace its remaining route or preview its next trip. Open 在架库存 and scrub the timeline to inspect or export the order and SKU at each occupied slot. Floor pallets are fixed obstacles. Transported loads come from the batch or Excel orders.
@@ -52,7 +58,7 @@ Switch between A and B to compare two 32 × 20 m layouts with 7 m clear height. 
 
 Click a tool then click the plan to place equipment. Press Esc to exit placement, R to rotate, or Delete to remove. The origin is the upper left. Enter dimensions in metres or centimetres at 10 cm resolution. Gates snap to the perimeter. Overlaps and out-of-bounds edits are rejected. In 3D, drag to orbit, scroll to zoom and double-click to reset.
 
-Export all plans as JSON before closing. Import replaces the set and can be undone. Export the comparison as CSV. Run `node test_geometry.js` for geometry checks. The free layout is independent of the 8 × 5 simulation grid. Click 网格教学示例 in the header for the experiments below.
+Export all plans as JSON before closing. Import replaces the set and can be undone. Export the comparison as CSV. Run `node test_geometry.js` for geometry checks. The free layout is independent of the 8 × 5 simulation grid. Click AGV 调度实验 in the header for the experiments below.
 
 ## v0.6 · Inventory operations
 
