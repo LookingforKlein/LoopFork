@@ -31,9 +31,13 @@ aside:last-child .row{margin-top:6px}aside:last-child select{padding:6px}.bar{he
  .watch,.controls{padding:5px 10px}#trend{height:56px}.grid{padding:7px 0}
 }
 @media(max-width:1100px){nav{flex-wrap:wrap}#hotspot{font-size:11px}.watch{gap:6px}}
+#onhand{font-size:21px;color:#087e75}#balance{font-size:12px}#sku{background:#f4f7fa;padding:9px;margin:8px 0;border-radius:6px}
+#slots{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:10px 0}
+#slots span{font-size:11px;background:#f1f5f8;padding:8px 3px;white-space:nowrap}
+#invalid{color:#9a4b17}#result{color:#08685f}#event{font-size:12px}
 </style>
-<header><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="#52ddbe" stroke-width="5" d="M16 26H7V6H25V19H14M12 14V25"/></svg><b>LoopFork</b><span>仓储仿真实验室</span><small style="margin-left:auto;color:#9fbdcc">v0.5</small></header>
-<main><nav><h1>AGV 调度实验</h1><div><button id="edit">俯视编辑</button> <button id="preview" class="on">三维预览</button></div><div><button id="load">导入布局</button> <button id="save">导出布局</button><input type="file" accept=".json" id="file" hidden></div><div><button id="jobs">订单明细</button> <button id="csv">↓ 导出 CSV</button></div></nav>
+<header><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="#52ddbe" stroke-width="5" d="M16 26H7V6H25V19H14M12 14V25"/></svg><b>LoopFork</b><span>仓储仿真实验室</span><small style="margin-left:auto;color:#9fbdcc">v0.6</small></header>
+<main><nav><h1>仓储作业实验</h1><div><button id="edit">俯视编辑</button> <button id="preview" class="on">三维预览</button></div><div><button id="load">导入布局</button> <button id="save">导出布局</button><input type="file" accept=".json" id="file" hidden></div><div><button id="jobs">订单明细</button> <button id="csv">↓ 导出 CSV</button></div></nav>
 <article><aside class="tools"><h3>设备库</h3>
 <button data-tool="-1" class="on">↖　选择 / 移动</button>
 <button data-tool="1">▥　三层货架</button>
@@ -41,23 +45,31 @@ aside:last-child .row{margin-top:6px}aside:last-child select{padding:6px}.bar{he
 <button data-tool="3">▪　承重立柱</button>
 <button data-tool="4">↓　规划通道</button>
 <button data-tool="0">×　橡皮擦</button>
-<hr><h3>布局管理</h3><button id="undo">↶　撤销修改</button><button id="sample">恢复示例</button><button id="clear">清空内区</button>
+<hr><h3>布局管理</h3><button id="undo">↶　撤销修改</button><button id="sample">恢复示例</button><button id="accessible">全可达布局</button><button id="clear">清空内区</button>
 <hr><small id="stats"></small><p id="inspect"></p><p>通道向下或向右通行，从顶边进入，底边驶出。离开前请导出布局。</p></aside><section>
-<div class="grid"><div><small>已完成订单</small><b id="qty"></b></div><div><small>累计受阻（车秒）</small><b id="wait"></b></div><div><small>卸货口利用率</small><b id="util"></b></div></div>
+<div class="grid"><div><small id="workTitle">已完成订单</small><b id="qty"></b></div><div><small>累计受阻（车秒）</small><b id="wait"></b></div><div><small id="utilTitle">卸货口利用率</small><b id="util"></b></div></div>
 <div class="scene"><canvas></canvas><canvas id="gl" style="pointer-events:none"></canvas><canvas id="overlay"></canvas><div class="row float"><small>拖动旋转 · 滚轮缩放</small><div><button id="mode">切换轻量模式</button> <button id="home">复位视角</button></div></div><div id="plan" hidden><b>布局编辑　·　8 × 5</b><p id="note"></p><div id="floor"></div><small>每格 2 × 1.6 m　·　深色外圈为固定 AGV 道路</small></div><div class="legend"><i style="background:#3095e3"></i>空车<i style="background:#f6ab28"></i>载货<i style="background:#00a688"></i>装卸<i style="background:#e45855"></i>受阻</div></div>
 <div class="watch"><select id="track" aria-label="追踪车辆"></select><span id="state"></span>
 <label><input type="checkbox" id="path" checked>剩余路径</label><label><input type="checkbox" id="heat">受阻热力图</label></div>
 <div class="controls"><button id="play">▶ 播放</button><button id="reset">↺</button><input aria-label="回放进度" type="range" min="0" value="0"><span id="time"></span><select id="speed"><option>1×</option><option selected>8×</option><option>32×</option><option>64×</option></select></div>
-<div class="chart"><div class="row split"><b>订单进度</b><small id="counts"></small><span id="hotspot"></span></div>
+<div class="chart"><div class="row split"><b id="progressTitle">订单进度</b><small id="counts"></small><span id="hotspot"></span></div>
 <canvas id="trend" aria-label="到达、完成与待派订单趋势"></canvas>
-<div class="row split"><small>0 s</small><small><i style="background:#568bd2"></i>到达<i style="background:#088676"></i>完成<i style="background:#df8822"></i>待派　·　纵轴 0–60 单</small><small id="limit"></small></div></div>
-</section><aside><h3>实验设置</h3><select id="routing" aria-label="路径策略" style="width:100%;margin-bottom:8px"><option value="astar">A* · 自定义通道</option><option value="loop">固定环线 · 对照组</option></select><small>AGV 数量（辆）</small><div id="fleet"></div>
+<div class="row split"><small>0 s</small><small><i style="background:#568bd2"></i>到达<i style="background:#088676"></i>完成<i style="background:#df8822"></i>待派　·　纵轴 0–60</small><small id="limit"></small></div></div>
+</section><aside><h3>实验设置</h3><select id="routing" aria-label="路径策略" style="width:100%;margin-bottom:8px"><option value="stock">库存作业 · 收发一体</option><option value="astar">A* · 自定义通道</option><option value="loop">固定环线 · 对照组</option></select><small>AGV 数量（辆）</small><div id="fleet"></div>
 <div class="row split">订单到达<select id="arrival"><option value="0">整批到达</option><option value="10">每 10 秒一单</option></select></div>
 <div class="row split">派单规则<select id="policy"><option value="fifo">先到先服务</option><option value="balance">取货站均衡</option></select></div>
 <div class="row split">单次卸货时间<select id="drop"><option value="8">8 秒</option><option value="4">4 秒</option></select></div>
-<hr><h3>整批完工时间</h3><small>同一订单序列 · 越短越好</small><div id="bars"></div><p id="tip"></p>
-<hr><small>路线分析</small><p id="analysis"></p></aside></article>
-<footer>共 60 单 · 种子 42　 |　56 米外环，每秒最多行驶 1 米，4 个取货点，每次装货 5 秒，共用 1 个卸货口。车辆在卸货口领单，站点均衡模式优先派往未完成取货车辆较少的站点。<br>A* 在派单时选择最少步数的路径，载货后沿外环返回。受阻只累计有任务车辆因占位或汇流等待的时间。货架为示意，未模拟库存。</footer></main>
+<div id="inventory"><hr><h3>库存看板</h3>
+<p id="invalid" hidden>没有可达货架。请在货架左侧或右侧铺一条从顶行贯通至底行的通道，或恢复示例。</p>
+<div id="stockBody">
+<div class="row split"><b id="onhand"></b><small id="transit"></small></div>
+<p id="balance"></p><div class="row split" id="sku"></div>
+<div class="row split"><select aria-label="选择货架" id="rack"></select><button id="stockFile">货位快照</button></div>
+<div id="slots"></div><small id="event"></small><p id="result"></p></div></div>
+<div id="classic" hidden><hr><h3>整批完工时间</h3><small>同一订单序列 · 越短越好</small><div id="bars"></div><p id="tip"></p>
+<hr><small>路线分析</small><p id="analysis"></p></div></aside></article>
+<footer id="stockInfo">30 托入库、30 托出库 · A / B / C 各 10 托 · 每架 3 层 6 位。入库派车时计收货，回站用 1 秒确认。出库送回交接口卸货后计发运。<br>每托在货架交接 5 秒。灰色货位未占用，锁定表示已预留。仅统计旁边有连通通道的可达货位容量。编辑布局或参数会重新开始实验。</footer>
+<footer id="legacyInfo" hidden>共 60 单 · 种子 42　 |　56 米外环，每秒最多行驶 1 米，4 个取货点，每次装货 5 秒，共用 1 个卸货口。车辆在卸货口领单，站点均衡模式优先派往未完成取货车辆较少的站点。<br>A* 在派单时选择最少步数的路径，载货后沿外环返回。受阻只累计有任务车辆因占位或汇流等待的时间。货架为示意，未模拟库存。</footer></main>
 <script>
 /*The MIT License
 
@@ -114,16 +126,17 @@ function warehouse(surface) {
    box(x,z+sign*1.64,.48,1.42,.13,.96,station?0x038d80:orange)
    const label=document.createElement('canvas');label.width=256;label.height=80
    const pen=label.getContext('2d');pen.font='bold 58px Arial';pen.textAlign='center'
-   pen.fillStyle='#203446';pen.fillText(i?'P0'+(1+data.picks.indexOf(i)):'OUT',128,61)
+   pen.fillStyle='#203446';pen.fillText(i?'P0'+(1+data.picks.indexOf(i)):'I/O',128,61)
    const tag=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(label),transparent:true}))
-   tag.scale.set(2,.625,1);tag.position.set(x-9,1.8,z+sign*1.64-5);scene.add(tag)
+   tag.scale.set(2,.625,1);tag.position.set(x-9,1.8,z+sign*1.64-5);tag.userData.station=i;scene.add(tag)
   }
  }
  const offset=fixed.length
  let cached=-1,base
  function rebuild(){
+ scene.children.forEach(obj=>{if(obj.userData.station)obj.visible=!inventoryMode()})
  fixed.length=offset
- for(let {x,y:z,kind} of structures()){
+ for(let {x,y:z,kind,id} of structures()){
   if(kind===2){
    box(x,z,.09,1.5,1.12,.18,0xac784d)
    for(let j of [-.34,.34])box(x+j,z,.46,.64,1,.56,0xf1bf81)
@@ -146,9 +159,10 @@ function warehouse(surface) {
    }
    for(let j of [-1,1]){
     const n=x*3+Math.round(z*6)+l*7+j
-    if(n%6===0||n%13===0)continue
+    const sku=stock[id*6+2*l+(j>0?1:0)]
+    if(inventoryMode()?!sku:(n%6===0||n%13===0))continue
     const h=.4+.06*(n%3),a=x+j*.439
-    box(a,z,y+.07+h/2,.803,1,h,[0xe4ae74,0x7cb6cd,0xeec48d,0xd39a64,0x8daac7][n%5])
+    box(a,z,y+.07+h/2,.803,1,h,sku?colors[sku]:[0xe4ae74,0x7cb6cd,0xeec48d,0xd39a64,0x8daac7][n%5])
     box(a,z,y+.08+h,.1,1,.015,0xffe2b3)
     for(let side of [-.504,.504])box(a+.16,z+side,y+.26,.22,.016,.14,white)
    }
@@ -161,7 +175,7 @@ function warehouse(surface) {
   tmp.position.set(x,y,z);tmp.scale.set(w,h,d);tmp.updateMatrix()
   base.setMatrixAt(i,tmp.matrix);base.setColorAt(i,new T.Color(color))
  })
- scene.add(base);cached=version
+ scene.add(base);cached=version+stockVersion
  }
  const fleet=Array.from({length:Math.max(...data[8].map(r=>r.count))},()=>{
   const group=new T.Group();scene.add(group)
@@ -190,7 +204,7 @@ function warehouse(surface) {
   return {group,body,load}
  })
  return (cars,next,f,W,H,S,A,B,C,D)=>{
-  if(cached!==version)rebuild()
+  if(cached!==version+stockVersion)rebuild()
   if(surface.width!==W||surface.height!==H)renderer.setSize(W,H,false)
   cam.left=-W/(2*S);cam.right=-cam.left;cam.top=H*.53/S;cam.bottom=-H*.47/S
   cam.position.set(40*B*D,40*C,40*A*D);cam.lookAt(0,0,0);cam.updateProjectionMatrix()
@@ -236,11 +250,11 @@ function network(road, grid) {
   return {points, edges}
 }
 
-function astar({points, edges}, goal) {
+function astar({points, edges}, goal, source=0, optional=false) {
   const [gx, gy] = points[goal]
   const distance = Array(points.length).fill(Infinity)
-  const parent = [], open = new Set([0])
-  distance[0] = 0
+  const parent = [], open = new Set([source])
+  distance[source] = 0
   function score(i) {
     const [x, y] = points[i]
     return distance[i] + Math.abs(x - gx) + Math.abs(y - gy)
@@ -262,6 +276,7 @@ function astar({points, edges}, goal) {
       open.add(next)
     }
   }
+  if(optional)return null
   throw Error('取货点不可达')
 }
 
@@ -372,7 +387,7 @@ function prepareMonitor(){
 function trend(k){
   const plot=$('trend'), ctx=plot.getContext('2d')
   plot.width=plot.clientWidth*2;plot.height=140;ctx.scale(2,2)
-  const width=plot.width/2, x=i=>4+i/run.seconds*(width-8),y=n=>65-n
+  const width=plot.width/2, x=i=>4+i/(run.seconds||1)*(width-8),y=n=>65-n
   for(const n of [0,30,60]){
     ctx.fillStyle='#dee6ec';ctx.fillRect(0,y(n),width,1)
   }
@@ -388,9 +403,19 @@ function overlay(k,cars,next,f){
   const surface=$('overlay'),pen=surface.getContext('2d')
   surface.width=W*2;surface.height=H*2;pen.scale(2,2)
   if(k!==lastTick){trend(k);lastTick=k}
+  if(run.empty){
+    $('state').textContent='等待可达货架';$('hotspot').textContent='';return
+  }
+  stockOverlay(pen,k)
   const job=occupiedJobs[k][tracking], state=cars[tracking][1]
   $('state').textContent=job?'订单 '+trackingId(job.id-1)+' · P0'+(1+data.picks.indexOf(job.target))+' · '+
     ['去取货','回卸货口','装货','卸货','空车受阻','载货受阻'][state]:'空闲巡行'
+  if(inventoryMode() && job){
+    const phase=k<job.transfer?(job.inbound?'送货上架':'前往拣选'):(job.inbound?'空车返站':'送往出库')
+    const action=state>=4?'受阻':state===2||state===3?
+      (k<job.transfer?(job.inbound?'上架':'拣选'):(job.inbound?'确认':'卸货')):phase
+    $('state').textContent='#'+job.id+' · '+job.sku+' · '+locationName(job.slot)+' · '+action
+  }
   const max=Math.max(...heat[k])
   const hotspot=points[heat[k].indexOf(max)]
   $('hotspot').textContent=max?'最堵位置 ('+hotspot.map(v=>+v.toFixed(1)).join(', ')+') m · 累计 '+max+' 车秒':'尚无任务受阻'
@@ -426,11 +451,203 @@ function overlay(k,cars,next,f){
 $('track').onchange=()=>{tracking=+$('track').value;draw()}
 $('path').onchange=$('heat').onchange=draw
 
+// One shelf has three levels, two pallet slots per level.
+// A service node must be horizontally adjacent and reachable in both directions.
+function shelfMap(road,grid) {
+  const api=typeof module==='undefined'?{network,astar}:require('./routing')
+  const graph=api.network(road,grid), racks=[]
+  grid.forEach((kind,id)=>{
+    if(kind!==1)return
+    const x=2+2*(id%8),y=1.8+1.6*Math.floor(id/8)
+    let route=null
+    for(const dx of [-1,1]){
+      if(id%8+dx<0 || id%8+dx>7 || grid[id+dx]!==4)continue
+      const stop=graph.points.findIndex(([u,v])=>u===x+2*dx && v===y)
+      const outward=api.astar(graph,stop,0,true), back=api.astar(graph,0,stop,true)
+      if(!outward || !back)continue
+      const path=outward.concat(back.slice(1))
+      if(!route || path.length<route.path.length)route={stop,path}
+    }
+    racks.push({id,x,y,route})
+  })
+  return {graph,racks}
+}
+
+function inventoryRun(map,count,drop,gap,policy){
+  const racks=map.racks.filter(r=>r.route)
+  if(!racks.length)return null
+  const slots=racks.flatMap(r=>Array.from({length:6},(_,level)=>({
+    rack:r.id,index:r.id*6+level,route:r.route,sku:null,locked:false,stored:-1
+  })))
+  // 30 receipts and 30 matching shipments, one pallet per job.
+  const jobs=Array.from({length:60},(_,i)=>({
+    id:i+1,inbound:i<30,sku:'ABC'[i%3],release:i*gap
+  }))
+  const cars=Array.from({length:count},(_,i)=>({
+    pos:(56-Math.ceil(i*56/count))%56,job:null,remaining:0,path:[]
+  }))
+  const frames=[],events=[]
+  let done=0,wait=0
+  function dispatch(car,i,time){
+    for(const job of jobs){
+      if(job.release>time)break
+      if(job.start!==undefined)continue
+      const candidates=slots.filter(s=>!s.locked && s.sku===(job.inbound?null:job.sku))
+      if(!candidates.length)continue
+      const busy=s=>cars.filter(c=>c.job && c.job.transfer===undefined && c.job.target===s.route.stop).length
+      candidates.sort((a,b)=>(policy==='balance'?busy(a)-busy(b):0) ||
+        (job.inbound?a.route.path.length-b.route.path.length:a.stored-b.stored) || a.index-b.index)
+      const s=candidates[0]
+      s.locked=true
+      Object.assign(job,{start:time,vehicle:i,slot:s.index,target:s.route.stop})
+      car.job=job
+      car.slot=s
+      car.path=s.route.path.slice(1)
+      return
+    }
+  }
+  for(let time=0;time<100000;time++){
+    const used=new Set(cars.map(c=>c.pos)), view=[]
+    for(let j=0;j<count;j++){
+      const i=(time+j)%count,car=cars[i]
+      if(!car.job && car.pos===0)dispatch(car,i,time)
+      const job=car.job
+      const returning=job && job.transfer!==undefined
+      const loaded=job && (job.inbound?!returning:returning)
+      if(!car.remaining && job){
+        if(!returning && car.pos===job.target)car.remaining=5
+        if(returning && car.pos===0)car.remaining=job.inbound?1:drop
+      }
+      const next=car.path[0]??((car.pos+1)%56)
+      let state=loaded?1:0
+      if(car.remaining)state+=2
+      else if(used.has(next))state+=4
+      else used.add(next)
+      view[i]=[car.pos,state]
+    }
+    frames.push([done,wait,view])
+    if(done===jobs.length)return {count,seconds:time,wait,frames,jobs,events,racks:map.racks}
+    cars.forEach((car,i)=>{
+      const {job,slot}=car
+      if(view[i][1]>=4){if(job)wait++;return}
+      if(!car.remaining){car.pos=car.path.shift()??((car.pos+1)%56);return}
+      if(--car.remaining)return
+      if(job.transfer===undefined){
+        job.transfer=time+1
+        slot.sku=job.inbound?job.sku:null
+        slot.stored=time+1
+        slot.locked=false
+        events.push({time:time+1,slot:job.slot,sku:slot.sku,id:job.id})
+      }else{
+        job.end=time+1
+        done++
+        car.job=null
+      }
+    })
+  }
+  throw Error('库存仿真超时')
+}
+function inventoryPlans(data,layout,drop,gap,policy){
+  const map=shelfMap(data.road,layout)
+  if(!map.racks.some(r=>r.route))return null
+  return {points:map.graph.points,[drop]:data[drop].map(({count})=>inventoryRun(map,count,drop,gap,policy))}
+}
+if(typeof module!=='undefined')module.exports={shelfMap,inventoryRun}
+
+let stock=Array(240).fill(null), stockKey='', stockVersion=0
+const inventoryMode=()=>$('routing').value==='stock'
+const rackName=id=>'R'+trackingId(id)
+const locationName=slot=>rackName(Math.floor(slot/6))+'-'+(1+Math.floor(slot%6/2))+(slot%2?'右':'左')
+const colors={A:'#d8903b',B:'#4185bf',C:'#12a88b'}
+function prepareStock(){
+  $('inventory').hidden=!inventoryMode()
+  $('classic').hidden=inventoryMode()
+  $('workTitle').textContent=inventoryMode()?'已完成任务':'已完成订单'
+  $('utilTitle').textContent=inventoryMode()?'出库卸货占比':'卸货口利用率'
+  $('progressTitle').textContent=inventoryMode()?'任务进度':'订单进度'
+  $('jobs').textContent=inventoryMode()?'任务明细':'订单明细'
+  $('csv').textContent=inventoryMode()?'库存流水':'↓ 导出 CSV'
+  $('policy').options[0].textContent=inventoryMode()?'顺序派单':'先到先服务'
+  $('policy').options[1].textContent=inventoryMode()?'通道均衡':'取货站均衡'
+  $('invalid').hidden=!run.empty
+  for(const id of ['jobs','csv','track','reset','speed','stockFile'])$(id).disabled=!!run.empty
+  slider.disabled=!!run.empty
+  $('play').disabled=!!run.empty||!$('plan').hidden
+  stockKey='';stockVersion++
+  stock.fill(null)
+  if(!inventoryMode())return
+  $('rack').innerHTML=run.racks.map(r=>'<option value="'+r.id+'">'+rackName(r.id)+(r.route?'':' · 不可达')+'</option>').join('')
+  $('stockBody').hidden=!!run.empty
+}
+function stockAt(k){
+  if(!inventoryMode()||run.empty)return
+  const movements=run.events.filter(e=>e.time<=k)
+  if(stockKey!==String(movements.length)){
+    stockKey=String(movements.length)
+    stock.fill(null)
+    for(const e of movements)stock[e.slot]=e.sku
+    stockVersion++
+  }
+  const put=movements.filter(e=>e.sku).length, picked=movements.length-put
+  const shipped=run.jobs.filter(j=>!j.inbound && j.end<=k).length
+  const receiving=run.jobs.filter(j=>j.inbound && j.start<=k).length
+  const capacity=run.racks.filter(r=>r.route).length*6
+  $('balance').textContent='已收 '+receiving+'　上架 '+put+'　拣出 '+picked+'　发运 '+shipped
+  $('onhand').textContent=(put-picked)+' / '+capacity+' 托'
+  $('transit').textContent='在途 '+(receiving-put+picked-shipped)+' 托'
+  $('sku').innerHTML=Object.keys(colors).map(s=>'<b style="color:'+colors[s]+'">'+s+'　'+stock.filter(v=>v===s).length+'</b>').join('')
+  const id=+$('rack').value
+  $('slots').innerHTML=[4,5,2,3,0,1].map(pos=>{
+    const idx=id*6+pos,s=stock[idx],job=run.jobs.find(j=>j.slot===idx&&j.start<=k&&j.transfer>k)
+    return '<span style="border-left:4px solid '+(colors[s]||'#cbd5df')+'">'+locationName(idx).slice(4)+'　'+(s||'空')+(job?' · 锁定':'')+'</span>'
+  }).join('')
+  const last=movements.at(-1)
+  $('event').textContent=last?last.time+' s · '+locationName(last.slot)+' · '+(last.sku?'上架 ':'拣出 ')+run.jobs[last.id-1].sku:'等待首笔上架'
+}
+function stockOverlay(pen,k){
+  if(!inventoryMode()||run.empty)return
+  const j=occupiedJobs[k][tracking],id=j?Math.floor(j.slot/6):null
+  for(const rack of run.racks){
+    const [x,y]=project(rack.x,rack.y,2.46)
+    const active=rack.id===id
+    if(rack.route&&!active&&rack.id!==+$('rack').value)continue
+    pen.fillStyle=!rack.route?'#9b4939':active?'#087e75':'#263e59'
+    pen.fillRect(x-21,y-9,42,17)
+    pen.fillStyle='white';pen.textAlign='center';pen.font='bold 11px Arial'
+    pen.fillText(rackName(rack.id)+(rack.route?' · '+stock.slice(6*rack.id,6*rack.id+6).filter(Boolean).length:' ×'),x,y+3)
+  }
+}
+$('rack').onchange=()=>{stockAt(Math.floor(t));draw()}
+function stockExport(kind){
+  const rows=[]
+  if(kind==='jobs'){
+    rows.push('任务号,类型,SKU,货位,车辆号,到达秒,派单秒,货架交接秒,回站完成秒')
+    for(const j of run.jobs)rows.push([j.id,j.inbound?'入库':'出库',j.sku,locationName(j.slot),j.vehicle+1,j.release,j.start,j.transfer,j.end].join(','))
+  }else if(kind==='events'){
+    rows.push('时刻秒,任务号,SKU,货位,动作,变动托数,在架总托数')
+    let total=0
+    for(const e of run.events){
+      const change=e.sku?1:-1
+      total+=change
+      rows.push([e.time,e.id,run.jobs[e.id-1].sku,locationName(e.slot),e.sku?'上架':'拣出',change,total].join(','))
+    }
+  }else{
+    const k=Math.floor(t)
+    rows.push('时刻秒,货架,货位,可达,SKU,预留任务号')
+    for(const r of run.racks)for(let i=6*r.id;i<6*r.id+6;i++){
+      const j=run.jobs.find(j=>j.slot===i&&j.start<=k&&j.transfer>k)
+      rows.push([k,rackName(r.id),locationName(i),r.route?'是':'否',stock[i]||'',j?.id||''].join(','))
+    }
+  }
+  downloadCsv('LoopFork-'+kind+'.csv',rows)
+}
+$('stockFile').onclick=()=>stockExport('snapshot')
+
 const types=['空位','三层货架','托盘','立柱','规划通道']
 const sample=()=>Array.from({length:40},(_,i)=>[1,5,7].includes(i%8)?4:Math.floor(i/8)%2?0:1)
 let layout=sample(),version=0,tool=-1,focusCell=-1,startCell=-1,undoStack=[]
 function structures(){
- return layout.map((kind,i)=>({kind,x:2+2*(i%8),y:1.8+1.6*Math.floor(i/8)})).filter(o=>o.kind)
+ return layout.map((kind,i)=>({kind,id:i,x:2+2*(i%8),y:1.8+1.6*Math.floor(i/8)})).filter(o=>o.kind)
 }
 function refresh(){
  $('floor').innerHTML=layout.map((n,i)=>'<button class="unit k'+n+(i===focusCell?' focused':'')+'" data-i="'+i+'" title="'+types[n]+' · '+(i+1)+'">'+['','▥','▦','▪','↓→'][n]+'</button>').join('')
@@ -446,7 +663,7 @@ function commit(next){
 }
 function editMode(edit){
  pause();$('plan').hidden=!edit;$('edit').classList.toggle('on',edit);$('preview').classList.toggle('on',!edit)
- $('play').disabled=edit
+ $('play').disabled=edit||!!run.empty
  $('home').disabled=edit
  $('mode').disabled=edit||!render3D
  draw()
@@ -480,6 +697,7 @@ $('floor').onpointerup=e=>{
 $('floor').onpointercancel=()=>startCell=-1
 $('undo').onclick=()=>{if(undoStack.length){layout=undoStack.pop();version++;refresh();setup()}}
 $('clear').onclick=()=>{choose(-1);commit(Array(40).fill(0))}
+$('accessible').onclick=()=>{choose(-1);commit([1, 4, 1, 0, 1, 4, 1, 4, 1, 4, 1, 0, 0, 4, 0, 4, 1, 4, 1, 0, 1, 4, 1, 4, 1, 4, 0, 0, 0, 4, 0, 4, 1, 4, 1, 0, 1, 4, 1, 4])}
 $('sample').onclick=()=>{choose(-1);commit(sample())}
 $('save').onclick=()=>{
  const a=document.createElement('a')
@@ -514,11 +732,19 @@ $('gl').addEventListener('webglcontextlost',()=>{render3D=null;full=false;update
 updateMode()
 function setup(){
  pause();t=0
- const model=routes(),d=$('drop').value,all=model[d]
- points=model.points||data.road
- run=all[selected];slider.max=run.seconds;prepareMonitor()
- partial=[0];for(let [done,w,cars] of run.frames)partial.push(cars.some(v=>v[1]===3)?(partial.at(-1)+1)%Number($("drop").value):0)
+ const d=+$('drop').value, stockMode=inventoryMode()
+ $('stockInfo').hidden=!stockMode;$('legacyInfo').hidden=stockMode
+ const model=stockMode?inventoryPlans(data,layout,d,+$('arrival').value,$('policy').value):routes()
+ const all=model?model[d]:data[d].map(({count})=>({empty:true,count,frames:[[0,0,[]]],jobs:[],racks:[],events:[],seconds:0,wait:0}))
+ points=model?.points||data.road
+ run=all[selected];slider.max=run.seconds;prepareMonitor();prepareStock()
+ partial=[0]
+ for(const [,,cars] of run.frames)partial.push(partial.at(-1)+Number(cars.some(([p,s])=>p===0&&s===3)))
  $('fleet').innerHTML=all.map((r,i)=>'<button class="'+(i===selected?'on':'')+'" onclick="selected='+i+';setup()">'+r.count+'</button>').join('')
+ if(stockMode){
+  if(!run.empty)$('result').textContent='整批用时 '+run.seconds+' 秒 · '+run.racks.filter(r=>r.route).length+' / '+run.racks.length+' 组货架可达'
+  draw();return
+ }
  $('bars').innerHTML=all.map(r=>'<div class="bar">'+r.count+' 辆<div style="width:'+100*r.seconds/all[0].seconds+'%;'+(r===run?'background:#079387':'')+'"></div>'+r.seconds+' s</div>').join('')
  const diff=baseline[d][selected].seconds-run.seconds
  const shortcuts=data.picks.filter(p=>model.paths?.[p].some(i=>i>=56)).length
@@ -547,8 +773,9 @@ function draw(){
  S=zoom*Math.min(W/(23*Math.abs(A)+16*Math.abs(B)+1), (H-62)/((23*Math.abs(B)+16*Math.abs(A))*C+3*D))
  let k=Math.floor(t),[done,blocked,cars]=run.frames[k],next=run.frames[Math.min(k+1,run.seconds)][2]
  $('qty').textContent=done+' / 60';$('wait').textContent=blocked
- $('util').textContent=k?((done*Number($('drop').value)+partial[k])/k*100).toFixed(1)+'%':'—'
+ $('util').textContent=k?(partial[k]/k*100).toFixed(1)+'%':'—'
  slider.value=k;$('time').textContent=k+' / '+run.seconds+' s'
+ stockAt(k)
  overlay(k,cars,next,t-k)
  if(full){render3D(cars,next,t-k,W,H,S,A,B,C,D);return}
  rect(9,5.25,-.4,22.4,14.5,'#c3cfdb')
@@ -561,7 +788,7 @@ function draw(){
  }
  let objects=[]
  function add(x,y,f){objects.push([x*B+y*A,f])}
- for(let {x,y,kind} of structures()){
+ for(let {x,y,kind,id} of structures()){
  if(kind===2){add(x,y,()=>box(x,y,0,1.5,1.12,.75,tan));continue}
  if(kind===3){add(x,y,()=>box(x,y,0,.52,.52,2.56,steel));continue}
  if(kind===4){rect(x,y,0,1.96,1.56,'#6fc7bb');continue}
@@ -569,10 +796,12 @@ function draw(){
  add(x,y,()=>{
  for(let z of [.1,.91,1.72]){
  box(x,y,z,1.93,1.24,.11,steel)
- if((x+Math.round(y)*3+Math.round(z*10))%7===0)continue
+ if(!inventoryMode()&&(x+Math.round(y)*3+Math.round(z*10))%7===0)continue
  for(let j of (B>0?[-1,1]:[1,-1])){
+ const sku=stock[id*6+2*Math.round((z-.1)/.81)+(j>0?1:0)]
+ if(inventoryMode()&&!sku)continue
  let a=x+j*.45
- box(a,y,z+.11,.81,1.03,.56,(x+j+Math.round(z*10))%4?tan:blue)
+ box(a,y,z+.11,.81,1.03,.56,sku?[colors[sku],colors[sku],colors[sku]]:(x+j+Math.round(z*10))%4?tan:blue)
  rect(a,y,z+.68,.1,1.03,'#fff2cd')
  }}
  for(let j of [-1,1])for(let m of [-1,1])if(j*B>0||m*A>0)box(x+j*.92,y+m*.57,0,.09,.09,1.89,steel)
@@ -591,7 +820,7 @@ function draw(){
  objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
  for(let n of [0,...data.picks]){
  let [x,y]=data.road[n],[a,b]=project(x,y+(n?1.14:-1.14),0)
- c.fillStyle=n?'#08645f':'#924206';c.font='bold 12px sans-serif';c.textAlign='center';c.fillText(n?'P'+(1+data.picks.indexOf(n)):'卸货口',a,b+4)
+ c.fillStyle=n?'#08645f':'#924206';c.font='bold 12px sans-serif';c.textAlign='center';c.fillText(n?(inventoryMode()?'':'P'+(1+data.picks.indexOf(n))):'收发口',a,b+4)
  }
 }
 let partial
@@ -610,6 +839,7 @@ function downloadCsv(name,rows){
  setTimeout(()=>URL.revokeObjectURL(a.href),1000)
 }
 $('jobs').onclick=()=>{
+ if(inventoryMode())return stockExport('jobs')
  const rows=['订单号,车辆号,取货点,到达秒,派单秒,完成秒,待派秒,订单周期秒,路径策略,派单规则,到达间隔秒,卸货秒数,车辆数']
  for(const j of run.jobs) rows.push([j.id,j.vehicle+1,'P0'+(data.picks.indexOf(j.target)+1),
    j.release,j.start,j.end,j.start-j.release,j.end-j.release,$('routing').value,$('policy').value,
@@ -617,6 +847,7 @@ $('jobs').onclick=()=>{
  downloadCsv('LoopFork-orders.csv',rows)
 }
 $('csv').onclick=()=>{
+ if(inventoryMode())return stockExport('events')
  let rows=['路径策略,到达间隔秒,派单规则,卸货秒数,车辆数,完工秒数,累计受阻车秒,卸货口利用率,平均订单周期秒,最大待派秒']
  for(let model of [baseline,planned])for(let d of [8,4])for(let r of model[d])
    rows.push([model===baseline?'环线':'A*',$('arrival').value,$('policy').selectedOptions[0].text,d,r.count,r.seconds,r.wait,60*d/r.seconds,

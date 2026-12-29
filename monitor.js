@@ -22,7 +22,7 @@ function prepareMonitor(){
 function trend(k){
   const plot=$('trend'), ctx=plot.getContext('2d')
   plot.width=plot.clientWidth*2;plot.height=140;ctx.scale(2,2)
-  const width=plot.width/2, x=i=>4+i/run.seconds*(width-8),y=n=>65-n
+  const width=plot.width/2, x=i=>4+i/(run.seconds||1)*(width-8),y=n=>65-n
   for(const n of [0,30,60]){
     ctx.fillStyle='#dee6ec';ctx.fillRect(0,y(n),width,1)
   }
@@ -38,9 +38,19 @@ function overlay(k,cars,next,f){
   const surface=$('overlay'),pen=surface.getContext('2d')
   surface.width=W*2;surface.height=H*2;pen.scale(2,2)
   if(k!==lastTick){trend(k);lastTick=k}
+  if(run.empty){
+    $('state').textContent='等待可达货架';$('hotspot').textContent='';return
+  }
+  stockOverlay(pen,k)
   const job=occupiedJobs[k][tracking], state=cars[tracking][1]
   $('state').textContent=job?'订单 '+trackingId(job.id-1)+' · P0'+(1+data.picks.indexOf(job.target))+' · '+
     ['去取货','回卸货口','装货','卸货','空车受阻','载货受阻'][state]:'空闲巡行'
+  if(inventoryMode() && job){
+    const phase=k<job.transfer?(job.inbound?'送货上架':'前往拣选'):(job.inbound?'空车返站':'送往出库')
+    const action=state>=4?'受阻':state===2||state===3?
+      (k<job.transfer?(job.inbound?'上架':'拣选'):(job.inbound?'确认':'卸货')):phase
+    $('state').textContent='#'+job.id+' · '+job.sku+' · '+locationName(job.slot)+' · '+action
+  }
   const max=Math.max(...heat[k])
   const hotspot=points[heat[k].indexOf(max)]
   $('hotspot').textContent=max?'最堵位置 ('+hotspot.map(v=>+v.toFixed(1)).join(', ')+') m · 累计 '+max+' 车秒':'尚无任务受阻'

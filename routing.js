@@ -25,11 +25,11 @@ function network(road, grid) {
   return {points, edges}
 }
 
-function astar({points, edges}, goal) {
+function astar({points, edges}, goal, source=0, optional=false) {
   const [gx, gy] = points[goal]
   const distance = Array(points.length).fill(Infinity)
-  const parent = [], open = new Set([0])
-  distance[0] = 0
+  const parent = [], open = new Set([source])
+  distance[source] = 0
   function score(i) {
     const [x, y] = points[i]
     return distance[i] + Math.abs(x - gx) + Math.abs(y - gy)
@@ -51,6 +51,7 @@ function astar({points, edges}, goal) {
       open.add(next)
     }
   }
+  if(optional)return null
   throw Error('取货点不可达')
 }
 

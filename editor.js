@@ -2,7 +2,7 @@ const types=['空位','三层货架','托盘','立柱','规划通道']
 const sample=()=>Array.from({length:40},(_,i)=>[1,5,7].includes(i%8)?4:Math.floor(i/8)%2?0:1)
 let layout=sample(),version=0,tool=-1,focusCell=-1,startCell=-1,undoStack=[]
 function structures(){
- return layout.map((kind,i)=>({kind,x:2+2*(i%8),y:1.8+1.6*Math.floor(i/8)})).filter(o=>o.kind)
+ return layout.map((kind,i)=>({kind,id:i,x:2+2*(i%8),y:1.8+1.6*Math.floor(i/8)})).filter(o=>o.kind)
 }
 function refresh(){
  $('floor').innerHTML=layout.map((n,i)=>'<button class="unit k'+n+(i===focusCell?' focused':'')+'" data-i="'+i+'" title="'+types[n]+' · '+(i+1)+'">'+['','▥','▦','▪','↓→'][n]+'</button>').join('')
@@ -18,7 +18,7 @@ function commit(next){
 }
 function editMode(edit){
  pause();$('plan').hidden=!edit;$('edit').classList.toggle('on',edit);$('preview').classList.toggle('on',!edit)
- $('play').disabled=edit
+ $('play').disabled=edit||!!run.empty
  $('home').disabled=edit
  $('mode').disabled=edit||!render3D
  draw()
@@ -52,6 +52,7 @@ $('floor').onpointerup=e=>{
 $('floor').onpointercancel=()=>startCell=-1
 $('undo').onclick=()=>{if(undoStack.length){layout=undoStack.pop();version++;refresh();setup()}}
 $('clear').onclick=()=>{choose(-1);commit(Array(40).fill(0))}
+$('accessible').onclick=()=>{choose(-1);commit(/*ACCESS*/)}
 $('sample').onclick=()=>{choose(-1);commit(sample())}
 $('save').onclick=()=>{
  const a=document.createElement('a')

@@ -8,6 +8,16 @@ Extract the archive and open LoopFork.html offline. On Windows, run desktop.py i
 
 ![Warehouse replay](docs/preview.png)
 
+## v0.6 · Inventory operations (default)
+
+![Inventory replay](docs/inventory.png)
+
+Start with an empty warehouse, 30 inbound pallets and 30 matching outbound jobs across three SKUs. At dispatch, reserve one of six slots on a rack accessible from an adjacent aisle. Each rack transfer takes five seconds. Receipt is counted at inbound dispatch, shipment at unloading completion. Received = on rack + in transit + shipped. Layout files store the grid only.
+
+With 8 vehicles, batch arrivals and 8-second unloading, switch to 通道均衡 (balance by service node). Click 全可达布局 and 三维预览 to move three racks and restore all 90 slots from 72 accessible slots. Makespan drops from 499 to 485 seconds, but cumulative blocking rises from 983 to 1031 vehicle-seconds. With sequential assignment both layouts take 539 seconds. This is a deterministic teaching example.
+
+任务明细 exports all jobs, 库存流水 exports rack transfers, and 货位快照 exports the current state of each slot. Run `node test_inventory.js` after building for 168 inventory scenarios. Switch the top-right mode selector to A* or the outer loop for the following experiments.
+
 ## v0.5 · Dispatch and monitoring
 
 Choose an AGV to track its current job and remaining route. The optional heatmap sums blocked vehicle-seconds per node up to the replay cursor, normalized to the current peak. The timeline plots arrivals, completions and orders still awaiting dispatch. The simulation is computed before replay.

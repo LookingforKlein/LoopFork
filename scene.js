@@ -23,16 +23,17 @@ function warehouse(surface) {
    box(x,z+sign*1.64,.48,1.42,.13,.96,station?0x038d80:orange)
    const label=document.createElement('canvas');label.width=256;label.height=80
    const pen=label.getContext('2d');pen.font='bold 58px Arial';pen.textAlign='center'
-   pen.fillStyle='#203446';pen.fillText(i?'P0'+(1+data.picks.indexOf(i)):'OUT',128,61)
+   pen.fillStyle='#203446';pen.fillText(i?'P0'+(1+data.picks.indexOf(i)):'I/O',128,61)
    const tag=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(label),transparent:true}))
-   tag.scale.set(2,.625,1);tag.position.set(x-9,1.8,z+sign*1.64-5);scene.add(tag)
+   tag.scale.set(2,.625,1);tag.position.set(x-9,1.8,z+sign*1.64-5);tag.userData.station=i;scene.add(tag)
   }
  }
  const offset=fixed.length
  let cached=-1,base
  function rebuild(){
+ scene.children.forEach(obj=>{if(obj.userData.station)obj.visible=!inventoryMode()})
  fixed.length=offset
- for(let {x,y:z,kind} of structures()){
+ for(let {x,y:z,kind,id} of structures()){
   if(kind===2){
    box(x,z,.09,1.5,1.12,.18,0xac784d)
    for(let j of [-.34,.34])box(x+j,z,.46,.64,1,.56,0xf1bf81)
@@ -55,9 +56,10 @@ function warehouse(surface) {
    }
    for(let j of [-1,1]){
     const n=x*3+Math.round(z*6)+l*7+j
-    if(n%6===0||n%13===0)continue
+    const sku=stock[id*6+2*l+(j>0?1:0)]
+    if(inventoryMode()?!sku:(n%6===0||n%13===0))continue
     const h=.4+.06*(n%3),a=x+j*.439
-    box(a,z,y+.07+h/2,.803,1,h,[0xe4ae74,0x7cb6cd,0xeec48d,0xd39a64,0x8daac7][n%5])
+    box(a,z,y+.07+h/2,.803,1,h,sku?colors[sku]:[0xe4ae74,0x7cb6cd,0xeec48d,0xd39a64,0x8daac7][n%5])
     box(a,z,y+.08+h,.1,1,.015,0xffe2b3)
     for(let side of [-.504,.504])box(a+.16,z+side,y+.26,.22,.016,.14,white)
    }
@@ -70,7 +72,7 @@ function warehouse(surface) {
   tmp.position.set(x,y,z);tmp.scale.set(w,h,d);tmp.updateMatrix()
   base.setMatrixAt(i,tmp.matrix);base.setColorAt(i,new T.Color(color))
  })
- scene.add(base);cached=version
+ scene.add(base);cached=version+stockVersion
  }
  const fleet=Array.from({length:Math.max(...data[8].map(r=>r.count))},()=>{
   const group=new T.Group();scene.add(group)
@@ -99,7 +101,7 @@ function warehouse(surface) {
   return {group,body,load}
  })
  return (cars,next,f,W,H,S,A,B,C,D)=>{
-  if(cached!==version)rebuild()
+  if(cached!==version+stockVersion)rebuild()
   if(surface.width!==W||surface.height!==H)renderer.setSize(W,H,false)
   cam.left=-W/(2*S);cam.right=-cam.left;cam.top=H*.53/S;cam.bottom=-H*.47/S
   cam.position.set(40*B*D,40*C,40*A*D);cam.lookAt(0,0,0);cam.updateProjectionMatrix()
