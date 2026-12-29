@@ -3,10 +3,10 @@ import os
 import subprocess
 import webbrowser
 from pathlib import Path
+from experiment_store import make_server, DB
 
 
-def launch():
-    page = Path(__file__).with_name("LoopFork.html").resolve().as_uri()
+def launch(page):
     for key in ("PROGRAMFILES(X86)", "PROGRAMFILES", "LOCALAPPDATA"):
         if not os.getenv(key):
             continue
@@ -20,4 +20,10 @@ def launch():
 
 
 if __name__ == "__main__":
-    launch()
+    with make_server() as server:
+        print(f"Local SQLite: {DB}\nKeep this process running. Press Ctrl+C to stop.")
+        launch(server.page)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass

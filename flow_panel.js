@@ -1,5 +1,5 @@
 // Mounted in the metric planner's shadow root.
-function mountFlow({el,plans,current,paint,refresh,note,selectView,three}){
+function mountFlow({el,plans,current,restore,three}){
  let run=null,t=0,playing=false,last=0,request=0
  const svg=el('floor')
  const metrics=new Map()
@@ -7,7 +7,8 @@ function mountFlow({el,plans,current,paint,refresh,note,selectView,three}){
  const fleet=()=>+el('fleetAGV').value
  const rackLabel=id=>'R'+String(id+1).padStart(2,'0')
  const fmt=tick=>+(tick/4).toFixed(2)
- const key=p=>JSON.stringify([width(),fleet(),p])
+ const orders=experimentUI({el,stop,current,restore,compute,width,fleet,active:()=>run})
+ const key=p=>JSON.stringify([width(),fleet(),p,orders()])
  function stop(){
    playing=false;cancelAnimationFrame(request);el('go').textContent='▶ 播放'
  }
@@ -24,7 +25,7 @@ function mountFlow({el,plans,current,paint,refresh,note,selectView,three}){
    }
  }
  function solve(p){
-   const result=metricFlow.schedule(metricFlow.analyse(p,width()),fleet())
+   const result=metricFlow.schedule(metricFlow.analyse(p,width()),fleet(),30,orders())
    metrics.set(key(p),summary(result))
    if(metrics.size>100)metrics.delete(metrics.keys().next().value)
    return result
@@ -34,7 +35,7 @@ function mountFlow({el,plans,current,paint,refresh,note,selectView,three}){
    svg.querySelector('#metricNet')?.remove()
    run=solve(current())
    el('seek').max=run.ticks
-   for(const id of ['go','seek','restart','trips'])el(id).disabled=!!run.error
+   for(const id of ['go','seek','restart','trips','record'])el(id).disabled=!!run.error
    const dead=run.racks.filter(r=>r.stop<0)
    el('reachable').textContent=run.capacity+' / '+run.nominal+' 位'
    el('badRacks').textContent=run.error||(dead.length?'不可达 · '+dead.map(r=>rackLabel(r.id)).join('、'):'全部货架可达')
@@ -63,6 +64,12 @@ function mountFlow({el,plans,current,paint,refresh,note,selectView,three}){
      lines.push('<p><b>0'+(i+1)+'</b>　'+label+'</p>')
    }
    el('carList').innerHTML=lines.join('')
+   for(const {j} of frame.vehicles){
+     const small=document.createElement('small')
+     small.textContent=j.order.id+' · '+j.order.sku
+     small.style.overflowWrap='anywhere'
+     el('carList').children[j.car].append(document.createElement('br'),small)
+   }
    const render=three()
    if(render)render(current(),-1,{run,frame})
    else overlay(frame)
@@ -143,14 +150,14 @@ function mountFlow({el,plans,current,paint,refresh,note,selectView,three}){
    compare()
  }
  el('trips').onclick=()=>{
-   const rows=['任务,托盘号,作业,车辆,货架,层,位置,发车秒,货架交接秒,交付秒,回站秒,里程米,净宽米,车数']
-   run.trips.forEach((j,i)=>rows.push([i+1,j.pallet,j.incoming?'入库':'出库',j.car+1,rackLabel(j.rack),1+Math.floor(j.slot/2),j.slot%2?'右':'左',fmt(j.begin),fmt(j.transfer),fmt(j.incoming?j.transfer:j.delivery),fmt(j.finish),j.distance,width()/10,fleet()].join(',')))
+   const rows=['任务,托盘号,作业,车辆,货架,层,位置,发车秒,货架交接秒,交付秒,回站秒,里程米,净宽米,车数,订单号,SKU,到达秒']
+   run.trips.forEach((j,i)=>rows.push([i+1,j.pallet,j.incoming?'入库':'出库',j.car+1,rackLabel(j.rack),1+Math.floor(j.slot/2),j.slot%2?'右':'左',fmt(j.begin),fmt(j.transfer),fmt(j.incoming?j.transfer:j.delivery),fmt(j.finish),j.distance,width()/10,fleet(),csvText(j.order.id),csvText(j.order.sku),j.order.release].join(',')))
    downloadCsv('LoopFork-metric-trips.csv',rows)
  }
  el('simCSV').onclick=()=>{
    el('allPlans').click()
-   const rows=['方案,车数,净宽米,名义货位,可达货位,总里程米,末托发运秒,全车回站秒']
-   for(const p of plans())rows.push(['"'+p.name.replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"',fleet(),width()/10,geometry.metrics(p).slots,...metrics.get(key(p))].join(','))
+   const rows=['方案,车数,净宽米,名义货位,可达货位,总里程米,末托发运秒,全车回站秒,订单数,托数']
+   for(const p of plans())rows.push(['"'+p.name.replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"',fleet(),width()/10,geometry.metrics(p).slots,...metrics.get(key(p)),orders().length,orders().reduce((s,r)=>s+r.qty,0)].join(','))
    downloadCsv('LoopFork-metric-comparison.csv',rows)
  }
  return {compute,stop,update,close(){stop();run=null}}

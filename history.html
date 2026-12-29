@@ -1,0 +1,31 @@
+<style>
+#experiments{display:none;padding:10px 14px;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
+.running #experiments{display:flex}#batch{max-width:290px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#storage{margin-left:auto}#expNote:empty{display:none}
+#orderBox,#historyBox{border:0;border-radius:14px;padding:20px;width:min(760px,95vw);color:#17334b}
+#historyBox{width:min(1190px,96vw)}
+#orderBox::backdrop,#historyBox::backdrop{background:#132e46a6}
+.scrollPanel{max-height:46vh;overflow:auto;margin:12px 0}
+.scrollPanel th{background:#edf4f8;position:sticky;top:0}
+.scrollPanel tbody tr:has(input:checked){background:#e3f5ef}
+#orderInfo,#delta{padding:10px;color:#0b6b62;background:#eaf6f4;border-radius:6px;margin-top:12px}
+</style>
+<div class="panel" id="experiments">
+<button id="ordersOpen">Excel 订单</button><b id="batch"></b>
+<small id="expNote" role="status"></small><small id="storage"></small>
+<button id="record" class="primary">保存实验</button><button id="historyOpen">实验历史</button>
+</div>
+<dialog id="orderBox">
+<div class="row" style="justify-content:space-between"><h2>Excel 订单</h2><button id="ordersClose">关闭</button></div>
+<p>首张工作表按模板填写，最多 300 托。按到达秒排序，同秒保留原顺序。每托先入库再出库。</p><hr>
+<div class="row"><button id="pickOrder" class="primary">选择 .xlsx</button><input id="orderFile" type="file" accept=".xlsx" hidden><button id="orderTemplate">下载模板</button><button id="defaultOrder">恢复默认 30 托</button></div>
+<div id="orderInfo" role="status"></div>
+<div class="scrollPanel"><table><thead><tr><th>订单号</th><th>SKU</th><th>托数</th><th>到达秒</th></tr></thead><tbody id="orderRows"></tbody></table></div>
+<div class="row" style="justify-content:space-between"><small>仅在本地解析。保存实验时会同时保存订单明细。</small><button id="useOrders" class="primary">应用并重算</button></div>
+</dialog>
+<dialog id="historyBox">
+<div class="row" style="justify-content:space-between"><h2>实验历史</h2><div><button id="historyExport">导出 CSV</button> <button id="historyClose">关闭</button></div></div>
+<p>显示最近 100 条。恢复时重用相同布局或追加新方案，再按历史订单和参数重算。导出选中记录，未选择时导出列表全部记录。</p>
+<div id="delta" role="status"></div><div class="scrollPanel">
+<table><thead><tr><th>对比</th><th>保存时间</th><th>方案</th><th>批次</th><th>托数</th><th>车辆</th><th>净宽 m</th><th>可达货位</th><th>里程 m</th><th>末托发运 s</th><th>回站 s</th><th>操作</th></tr></thead><tbody id="records"></tbody></table></div>
+</dialog>

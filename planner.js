@@ -62,7 +62,15 @@ function launchPlanner(host){
    const v=el(id).valueAsNumber*(raw?1:factor())
    return Math.abs(v-Math.round(v))<1e-7?Math.round(v):NaN
  }
- const flow=mountFlow({el,plans:()=>state.plans,current,three:()=>is3D?render:null})
+ function restore(plan,activate){
+   const idx=state.plans.findIndex(p=>JSON.stringify(p)===JSON.stringify(plan))
+   if(idx<0&&state.plans.length>=20)return false
+   activate()
+   const next=clone(state)
+   next.index=idx<0?next.plans.push(plan)-1:idx
+   return commit(next,-1)
+ }
+ const flow=mountFlow({el,restore,plans:()=>state.plans,current,three:()=>is3D?render:null})
  function layoutMode(on){
    running=on;drag=null;tool='';selected=-1
    el('wrap').classList.toggle('running',on)

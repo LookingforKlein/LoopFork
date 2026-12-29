@@ -39,7 +39,7 @@ aside:last-child .row{margin-top:6px}aside:last-child select{padding:6px}.bar{he
 header{flex-wrap:wrap}main[hidden],#planner[hidden]{display:none!important}
 @media(max-width:680px){header span{display:none}}
 </style>
-<header><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="#52ddbe" stroke-width="5" d="M16 26H7V6H25V19H14M12 14V25"/></svg><b>LoopFork</b><span>仓储仿真实验室</span><button id="planTab" class="on">自由规划</button><button id="simTab">库存仿真</button><small style="margin-left:auto;color:#9fbdcc">v0.9</small></header>
+<header><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="#52ddbe" stroke-width="5" d="M16 26H7V6H25V19H14M12 14V25"/></svg><b>LoopFork</b><span>仓储仿真实验室</span><button id="planTab" class="on">自由规划</button><button id="simTab">库存仿真</button><small style="margin-left:auto;color:#9fbdcc">v0.10</small></header>
 <div id="planner"></div><main hidden><nav><h1>仓储作业实验</h1><div><button id="edit">俯视编辑</button> <button id="preview" class="on">三维预览</button></div><div><button id="load">导入布局</button> <button id="save">导出布局</button><input type="file" accept=".json" id="file" hidden></div><div><button id="jobs">订单明细</button> <button id="csv">↓ 导出 CSV</button></div></nav>
 <article><aside class="tools"><h3>设备库</h3>
 <button data-tool="-1" class="on">↖　选择 / 移动</button>
@@ -1295,7 +1295,9 @@ const metricFlow=(()=>{
  }
  // Reserve an entire round trip before launch. Check swept squares for
  // every quarter-second, including opposite-direction and crossing paths.
- function schedule(map,count=3,total=30){
+ function schedule(map,count=3,total=30,orders=null){
+   const loads=orders?.flatMap(row=>Array(row.qty).fill(row))
+   if(loads)total=loads.length
    if(map.error)return {...map,trips:[],ticks:0,metres:0}
    const {start,end,x,y,width,inlet,outlet}=map
    const back=trace(start,outlet),available=Array(count).fill(0)
@@ -1337,11 +1339,12 @@ const metricFlow=(()=>{
            for(let k=1;k<back.length;k++)route.push(back[k])
          }
          const car=available.indexOf(Math.min(...available))
-         let begin=Math.max(available[car],depart)
+         const order=loads?.[offset+j]
+         let begin=Math.max(available[car],depart,(order?.release||0)*4)
          while(begin<ticks&&conflict(route,begin))begin++
          const finish=begin+route.length-1
          const distance=(route.length-1-20-(incoming?0:32))/4
-         trips.push({car,begin,finish,transfer:begin+transfer,delivery:begin+delivery,
+         trips.push({order,car,begin,finish,transfer:begin+transfer,delivery:begin+delivery,
            path:route,incoming,rack:r.id,slot:l,pallet:offset+j+1,distance})
          available[car]=finish;depart=begin+1;ticks=Math.max(ticks,finish)
          if(!incoming)shipped=Math.max(shipped,begin+delivery)
@@ -1371,8 +1374,217 @@ const metricFlow=(()=>{
 })()
 if(typeof module!=='undefined')module.exports=metricFlow
 
+// Read a bounded subset of XLSX locally. Formulas and macros are never run.
+async function workbookRows(file){
+ const bytes=new Uint8Array(await file.arrayBuffer())
+ const view=new DataView(bytes.buffer), decoder=new TextDecoder()
+ const u16=i=>view.getUint16(i,true),u32=i=>view.getUint32(i,true)
+ let end=bytes.length-22
+ while(end>=0&&u32(end)!==0x06054b50)end--
+ if(end<0||u16(end+10)>1000)throw Error('请使用未加密的 .xlsx 工作簿。')
+ const files=new Map()
+ let i=u32(end+16)
+ for(let n=0;n<u16(end+10);n++){
+   if(u32(i)!==0x02014b50)throw Error('工作簿目录损坏。')
+   const name=decoder.decode(bytes.slice(i+46,i+46+u16(i+28)))
+   files.set(name,{type:u16(i+10),size:u32(i+20),length:u32(i+24),offset:u32(i+42)})
+   i+=46+u16(i+28)+u16(i+30)+u16(i+32)
+ }
+ async function xml(path){
+   const entry=files.get(path)
+   if(!entry)throw Error('找不到工作表，请使用订单模板。')
+   const {type,size,length,offset}=entry
+   if(length>4e6||![0,8].includes(type))throw Error('工作表过大或压缩格式不支持。')
+   const start=offset+30+u16(offset+26)+u16(offset+28)
+   let stream=new Blob([bytes.slice(start,start+size)]).stream()
+   if(type===8)stream=stream.pipeThrough(new DecompressionStream('deflate-raw'))
+   const reader=stream.getReader(),out=new Uint8Array(length)
+   let used=0
+   while(true){
+     const {value,done}=await reader.read()
+     if(done)break
+     if(used+value.length>length){await reader.cancel();throw Error('工作表大小异常。')}
+     out.set(value,used);used+=value.length
+   }
+   const text=decoder.decode(out)
+   if(used!==length||/<!DOCTYPE/i.test(text))throw Error('无法读取工作表 XML。')
+   const doc=new DOMParser().parseFromString(text,'application/xml')
+   if(doc.querySelector('parsererror'))throw Error('Excel 内容解析失败。')
+   return doc
+ }
+ const all=(node,tag)=>Array.from(node.getElementsByTagNameNS('*',tag))
+ const rich=node=>all(node,'t').map(t=>t.textContent).join('')
+ const book=await xml('xl/workbook.xml'),rels=await xml('xl/_rels/workbook.xml.rels')
+ const sheet=all(book,'sheet')[0]
+ const id=sheet?.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id')
+ const link=all(rels,'Relationship').find(r=>r.getAttribute('Id')===id)?.getAttribute('Target')
+ if(!link)throw Error('没有可用的首张工作表。')
+ const doc=await xml(link.startsWith('/')?link.slice(1):'xl/'+link)
+ const shared=files.has('xl/sharedStrings.xml')?all(await xml('xl/sharedStrings.xml'),'si').map(rich):[]
+ const rows=[]
+ for(const row of all(doc,'row')){
+   const values=[]
+   for(const cell of all(row,'c')){
+     const ref=cell.getAttribute('r'),type=cell.getAttribute('t')
+     if(!/^[A-D]\d+$/.test(ref))continue
+     if(all(cell,'f').length||type==='e')throw Error(ref+' 含公式或错误，请粘贴为值。')
+     const v=all(cell,'v')[0]?.textContent||''
+     values[ref.charCodeAt(0)-65]=String(type==='s'?shared[Number(v)]??'':type==='inlineStr'?rich(cell):v).trim()
+   }
+   if(values.some(Boolean))rows.push({values,line:row.getAttribute('r')})
+ }
+ if(rows.shift()?.values.join('|')!=='订单号|SKU|托数|到达秒')throw Error('首张表前四列应为 订单号、SKU、托数、到达秒。')
+ return checkOrders(rows.map(({values:[id,sku,qty,release],line})=>({id,sku,qty:Number(qty),release:release?Number(release):NaN,line})))
+}
+function checkOrders(rows){
+ if(!Array.isArray(rows)||!rows.length||rows.length>300)throw Error('订单行数须为 1–300。')
+ const ids=new Set();let total=0
+ const result=rows.map(({id,sku,qty,release,line},index)=>{
+   const at='第 '+(line||index+2)+' 行'
+   for(const s of [id,sku])if(typeof s!=='string'||!s.trim()||s.length>64||/[\r\n\t]/.test(s))throw Error(at+'的订单号或 SKU 缺失或过长。')
+   if(ids.has(id))throw Error(at+'订单号重复。')
+   ids.add(id)
+   if(!Number.isInteger(qty)||qty<1)throw Error(at+'托数应为正整数。')
+   if(!Number.isInteger(release)||release<0||release>86400)throw Error(at+'到达秒应为 0–86400 的整数。')
+   total+=qty
+   return {id,sku,qty,release}
+ })
+ if(total>300)throw Error('每次最多仿真 300 托。')
+ return result.sort((a,b)=>a.release-b.release)
+}
+function csvText(value){return '"'+String(value).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"'}
+if(typeof module!=='undefined')module.exports={checkOrders}
+
+function experimentUI({el,stop,current,restore,compute,width,fleet,active}){
+ const token=location.hostname==='127.0.0.1'?new URLSearchParams(location.hash.slice(1)).get('store'):null
+ const storageKey='LoopFork.v010.experiments'
+ const standard=[{id:'DEMO',sku:'MIX',qty:30,release:0}]
+ let orders=standard,source='默认批次',preview=null,history=[],seq=0
+ const storeLabel=token?'本机 SQLite':'当前浏览器'
+ const qty=rows=>rows.reduce((s,r)=>s+r.qty,0)
+ const set=(rows,title)=>{
+   orders=rows;source=title
+   el('batch').textContent=title+' · '+rows.length+' 单 / '+qty(rows)+' 托'
+ }
+ set(standard,source)
+ el('storage').textContent=storeLabel
+ function status(msg,bad=false){
+   el('expNote').textContent=msg;el('expNote').style.color=bad?'#a03a21':'#126c60'
+ }
+ function addCells(row,values){
+   for(const value of values)row.insertCell().textContent=value
+ }
+ function show(rows){
+   el('orderRows').replaceChildren()
+   for(const r of rows)addCells(el('orderRows').insertRow(),[r.id,r.sku,r.qty,r.release])
+   el('orderInfo').textContent=rows.length+' 个订单 · '+qty(rows)+' 托 · '+qty(rows)*2+' 趟搬运'
+ }
+ el('ordersOpen').onclick=()=>{
+   stop();preview=null;el('useOrders').disabled=true;show(orders)
+   el('orderInfo').textContent='当前批次　'+el('orderInfo').textContent
+   el('orderBox').showModal()
+ }
+ el('ordersClose').onclick=()=>{seq++;el('orderBox').close()}
+ el('orderBox').oncancel=()=>seq++
+ el('pickOrder').onclick=()=>el('orderFile').click()
+ el('orderFile').onchange=async()=>{
+   const file=el('orderFile').files[0];el('orderFile').value=''
+   if(!file)return
+   const id=++seq
+   preview=null;el('useOrders').disabled=true
+   el('orderRows').replaceChildren();el('orderInfo').textContent='读取中…'
+   try{
+     if(file.size>5000000||!/\.xlsx$/i.test(file.name))throw Error('请选择 5 MB 以内的 .xlsx 文件。')
+     const rows=await workbookRows(file)
+     if(id!==seq)return
+     preview={rows,title:file.name.slice(0,80)}
+     show(rows);el('useOrders').disabled=false
+   }catch(e){if(id===seq)el('orderInfo').textContent='未导入 · '+e.message}
+ }
+ el('orderTemplate').onclick=()=>{
+   const a=document.createElement('a')
+   a.href='data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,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'
+   a.download='orders.xlsx';a.click()
+ }
+ function apply(rows,title){
+   seq++;set(rows,title);el('orderBox').close();compute()
+   status('已按新批次重算，订单对所有自由布局方案生效。')
+ }
+ el('useOrders').onclick=()=>{if(preview)apply(preview.rows,preview.title)}
+ el('defaultOrder').onclick=()=>apply(standard,'默认批次')
+ async function store(snapshot){
+   if(token){
+     const r=await fetch('/experiments',{method:snapshot?'POST':'GET',
+       headers:{'X-LoopFork':token,'Content-Type':'application/json'},
+       body:snapshot?JSON.stringify(snapshot):undefined})
+     if(!r.ok)throw Error('SQLite 请求失败，请确认 desktop.py 正在运行。')
+     return r.json()
+   }
+   const rows=JSON.parse(localStorage.getItem(storageKey)||'[]')
+   if(!snapshot)return rows
+   rows.unshift(snapshot)
+   localStorage.setItem(storageKey,JSON.stringify(rows))
+ }
+ el('record').onclick=async()=>{
+   const r=active();if(!r||r.error)return
+   el('record').disabled=true
+   const snapshot={version:'0.10',date:new Date().toISOString(),plan:current(),orders,source,
+     width:width(),fleet:fleet(),metres:r.metres,finish:r.ticks/4,shipped:r.shipped/4,capacity:r.capacity}
+   try{await store(snapshot);status('已保存到'+storeLabel+' · '+snapshot.plan.name+' · '+snapshot.finish+' 秒')}
+   catch(e){status('保存失败，请检查存储空间或本地服务。'+e.message,true)}
+   finally{el('record').disabled=!!active()?.error}
+ }
+ const selected=()=>Array.from(el('records').querySelectorAll('input:checked'),v=>history[+v.value])
+ function delta(){
+   const rows=selected()
+   if(rows.length!==2){el('delta').textContent='选择两条记录比较 · 已选 '+rows.length+' 条';return}
+   const [a,b]=rows
+   const sign=n=>n>0?'+'+n:String(n)
+   const same=JSON.stringify(a.orders)===JSON.stringify(b.orders)
+   el('delta').textContent=(same?'相同订单':'订单不同，请谨慎比较')+' · 上行减下行　回站 '+sign(a.finish-b.finish)+' 秒　里程 '+sign(a.metres-b.metres)+' 米　可达货位 '+sign(a.capacity-b.capacity)
+ }
+ function replay(s){
+   try{
+     const rows=checkOrders(s.orders)
+     if(geometry.check(s.plan)||![1,2,3,4,6].includes(s.fleet)||![8,10,12,16].includes(s.width))throw Error('快照参数不完整。')
+     const activate=()=>{
+       el('widthAGV').value=s.width;el('fleetAGV').value=s.fleet;set(rows,s.source)
+     }
+     if(!restore(s.plan,activate))throw Error('方案数已达上限，请先移除一个方案。')
+     el('historyBox').close()
+     const r=active()
+     status(r.ticks/4===s.finish&&r.metres===s.metres?'已恢复布局与订单，重算用时和里程一致。':'重算结果与原记录有差异。',r.ticks/4!==s.finish||r.metres!==s.metres)
+   }catch(e){el('delta').textContent=e.message}
+ }
+ const fields=s=>[new Date(s.date).toLocaleString('zh-CN',{hour12:false}),s.plan.name,s.source,qty(s.orders),s.fleet,s.width/10,s.capacity,s.metres,s.shipped,s.finish]
+ el('historyOpen').onclick=async()=>{
+   stop()
+   try{
+     history=(await store()).slice(0,100)
+     el('records').replaceChildren()
+     history.forEach((s,i)=>{
+       const row=el('records').insertRow(),box=document.createElement('input')
+       box.type='checkbox';box.value=i;box.onchange=delta
+       box.setAttribute('aria-label','选择记录 '+(i+1));row.insertCell().append(box)
+       addCells(row,fields(s))
+       const b=document.createElement('button');b.textContent='恢复';b.onclick=()=>replay(s);row.insertCell().append(b)
+     })
+     delta()
+     if(!history.length)el('delta').textContent='暂无记录。点击“保存实验”可保存当前方案、参数、订单和结果。'
+     el('historyExport').disabled=!history.length;el('historyBox').showModal()
+   }catch(e){status('读取失败 · '+e.message,true)}
+ }
+ el('historyClose').onclick=()=>el('historyBox').close()
+ el('historyExport').onclick=()=>{
+   const subset=selected()
+   downloadCsv('LoopFork-history.csv',['保存时间,方案,批次,托数,车辆,净宽米,可达货位,里程米,末托发运秒,回站秒',
+     ...(subset.length?subset:history).map(s=>fields(s).map(v=>typeof v==='string'?csvText(v):v).join(','))])
+ }
+ return ()=>orders
+}
+
 // Mounted in the metric planner's shadow root.
-function mountFlow({el,plans,current,paint,refresh,note,selectView,three}){
+function mountFlow({el,plans,current,restore,three}){
  let run=null,t=0,playing=false,last=0,request=0
  const svg=el('floor')
  const metrics=new Map()
@@ -1380,7 +1592,8 @@ function mountFlow({el,plans,current,paint,refresh,note,selectView,three}){
  const fleet=()=>+el('fleetAGV').value
  const rackLabel=id=>'R'+String(id+1).padStart(2,'0')
  const fmt=tick=>+(tick/4).toFixed(2)
- const key=p=>JSON.stringify([width(),fleet(),p])
+ const orders=experimentUI({el,stop,current,restore,compute,width,fleet,active:()=>run})
+ const key=p=>JSON.stringify([width(),fleet(),p,orders()])
  function stop(){
    playing=false;cancelAnimationFrame(request);el('go').textContent='▶ 播放'
  }
@@ -1397,7 +1610,7 @@ function mountFlow({el,plans,current,paint,refresh,note,selectView,three}){
    }
  }
  function solve(p){
-   const result=metricFlow.schedule(metricFlow.analyse(p,width()),fleet())
+   const result=metricFlow.schedule(metricFlow.analyse(p,width()),fleet(),30,orders())
    metrics.set(key(p),summary(result))
    if(metrics.size>100)metrics.delete(metrics.keys().next().value)
    return result
@@ -1407,7 +1620,7 @@ function mountFlow({el,plans,current,paint,refresh,note,selectView,three}){
    svg.querySelector('#metricNet')?.remove()
    run=solve(current())
    el('seek').max=run.ticks
-   for(const id of ['go','seek','restart','trips'])el(id).disabled=!!run.error
+   for(const id of ['go','seek','restart','trips','record'])el(id).disabled=!!run.error
    const dead=run.racks.filter(r=>r.stop<0)
    el('reachable').textContent=run.capacity+' / '+run.nominal+' 位'
    el('badRacks').textContent=run.error||(dead.length?'不可达 · '+dead.map(r=>rackLabel(r.id)).join('、'):'全部货架可达')
@@ -1436,6 +1649,12 @@ function mountFlow({el,plans,current,paint,refresh,note,selectView,three}){
      lines.push('<p><b>0'+(i+1)+'</b>　'+label+'</p>')
    }
    el('carList').innerHTML=lines.join('')
+   for(const {j} of frame.vehicles){
+     const small=document.createElement('small')
+     small.textContent=j.order.id+' · '+j.order.sku
+     small.style.overflowWrap='anywhere'
+     el('carList').children[j.car].append(document.createElement('br'),small)
+   }
    const render=three()
    if(render)render(current(),-1,{run,frame})
    else overlay(frame)
@@ -1516,14 +1735,14 @@ function mountFlow({el,plans,current,paint,refresh,note,selectView,three}){
    compare()
  }
  el('trips').onclick=()=>{
-   const rows=['任务,托盘号,作业,车辆,货架,层,位置,发车秒,货架交接秒,交付秒,回站秒,里程米,净宽米,车数']
-   run.trips.forEach((j,i)=>rows.push([i+1,j.pallet,j.incoming?'入库':'出库',j.car+1,rackLabel(j.rack),1+Math.floor(j.slot/2),j.slot%2?'右':'左',fmt(j.begin),fmt(j.transfer),fmt(j.incoming?j.transfer:j.delivery),fmt(j.finish),j.distance,width()/10,fleet()].join(',')))
+   const rows=['任务,托盘号,作业,车辆,货架,层,位置,发车秒,货架交接秒,交付秒,回站秒,里程米,净宽米,车数,订单号,SKU,到达秒']
+   run.trips.forEach((j,i)=>rows.push([i+1,j.pallet,j.incoming?'入库':'出库',j.car+1,rackLabel(j.rack),1+Math.floor(j.slot/2),j.slot%2?'右':'左',fmt(j.begin),fmt(j.transfer),fmt(j.incoming?j.transfer:j.delivery),fmt(j.finish),j.distance,width()/10,fleet(),csvText(j.order.id),csvText(j.order.sku),j.order.release].join(',')))
    downloadCsv('LoopFork-metric-trips.csv',rows)
  }
  el('simCSV').onclick=()=>{
    el('allPlans').click()
-   const rows=['方案,车数,净宽米,名义货位,可达货位,总里程米,末托发运秒,全车回站秒']
-   for(const p of plans())rows.push(['"'+p.name.replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"',fleet(),width()/10,geometry.metrics(p).slots,...metrics.get(key(p))].join(','))
+   const rows=['方案,车数,净宽米,名义货位,可达货位,总里程米,末托发运秒,全车回站秒,订单数,托数']
+   for(const p of plans())rows.push(['"'+p.name.replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"',fleet(),width()/10,geometry.metrics(p).slots,...metrics.get(key(p)),orders().length,orders().reduce((s,r)=>s+r.qty,0)].join(','))
    downloadCsv('LoopFork-metric-comparison.csv',rows)
  }
  return {compute,stop,update,close(){stop();run=null}}
@@ -1620,7 +1839,7 @@ function makePlanner3D(canvas){
 
 function launchPlanner(host){
  const root=host.attachShadow({mode:'open'})
- root.innerHTML="<style>\n*{box-sizing:border-box} :host{display:block;color:#20374b;font:14px Arial,\"Microsoft YaHei\",sans-serif}\nbutton,select,input{font:inherit;color:inherit;background:white;border:1px solid #d3dfe7;border-radius:7px;padding:8px;min-width:0}\nbutton,select{cursor:pointer}button:hover{border-color:#0c8c7e;background:#f0faf8}button:disabled{opacity:.45;cursor:default}\n.on,.on:hover,.primary,.primary:hover{background:#087d73;color:white;border-color:#087d73}\n.row,nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap}nav{justify-content:space-between;margin:14px 0}\n.wrap{max-width:1800px;margin:auto;padding:0 2%}h2,h3,p{margin:0}h2{font-size:21px}h3{font-size:15px;margin-bottom:12px}p,small{font-size:12px;color:#627589;line-height:1.75}\narticle{display:grid;grid-template-columns:185px minmax(0,1fr) 256px;gap:12px}\n.panel{background:white;border:1px solid #d9e2eb;border-radius:13px;overflow:hidden}\naside{padding:16px}.wide{width:100%}hr{border:0;border-top:1px solid #e1e8ef;margin:15px 0}\n#tools button{display:flex;align-items:center;width:100%;gap:10px;margin-top:7px;text-align:left}\n#tools i{width:22px;height:17px;border-radius:3px;flex:none;box-shadow:inset 0 0 0 1px #0001}\n#tools .on i{border:1px solid white}\n#stats{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 0;background:white}\n#stats div{padding-left:14px;border-right:1px solid #e1e8ef}#stats div:last-child{border:0}#stats b{display:block;font-size:21px;line-height:1.5}\nsection{display:flex;flex-direction:column}\n#surface{position:relative;flex:1;min-height:410px;background:#eaf0f5;overflow:hidden}\nsvg,canvas{width:100%;height:100%;display:block;position:absolute;inset:0;touch-action:none;user-select:none}\nsvg{cursor:crosshair}canvas{cursor:grab} [hidden]{display:none!important}\n#message{padding:10px 14px;min-height:42px;font-size:13px;color:#176c63;line-height:1.6}\n#message.warn{color:#a33622;background:#fff3ed}\n.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}\nlabel{font-size:12px;color:#627589}label input{display:block;width:100%;margin-top:4px;font-size:14px;color:#13293b}\nlabel input[type=checkbox]{display:inline;width:auto;accent-color:#087d73}\n#ops button{flex:1}#remove{color:#b34035}#compare{margin:12px 0;padding:14px 16px;overflow:auto}\ntable{width:100%;border-collapse:collapse;text-align:right;font-size:13px;white-space:nowrap}\ntd,th{padding:8px 12px;border-top:1px solid #e2e8ef}th{font-size:12px;color:#647688}td:first-child,th:first-child{text-align:left}\n.active{color:#087d73;background:#eff9f7;font-weight:bold}#planList{max-width:170px}#hint{padding-bottom:20px}\n@media(max-width:1050px){article{grid-template-columns:150px minmax(0,1fr) 210px}aside{padding:10px}#stats b{font-size:17px}}\n@media(max-width:820px){article{grid-template-columns:1fr}#tools{display:flex;gap:4px;flex-wrap:wrap}#tools button{width:auto}#surface{min-height:320px}#stats div{padding-left:6px}#stats small{font-size:10px}#stats b{font-size:15px}}\n#flowRight strong{display:block;font-size:20px;margin:4px 0 10px;color:#087d73}\n#flowLeft select{margin:4px 0 12px}#timeline{padding:12px 15px}#seek{flex:1;min-width:65px;accent-color:#087d73}\n#simTable{margin:12px 0;padding:14px 16px;overflow:auto}#simTable p{margin-top:10px}\n#badRacks{max-height:68px;overflow:auto}#carList p{margin:4px 0}#carList b{color:#087d73}\n.running #left,.running #right,.running #compare,.running #message,.running #newPlan,.running #deletePlan,.running #clonePlan{display:none}\n.running #floor{cursor:default;pointer-events:none}\n#simulate{border-color:#087d73;color:#087d73;font-weight:bold}#simulate.on{color:white}\n</style>\n<div id=\"wrap\" class=\"wrap\">\n<nav><div class=\"row\"><h2>仓库规划</h2><select id=\"planList\" aria-label=\"切换方案\"></select><button id=\"newPlan\">新建</button><button id=\"clonePlan\">复制方案</button><button id=\"deletePlan\">移除</button></div>\n<div class=\"row\"><button id=\"top\" class=\"on\">平面编辑</button><button id=\"orbit\">三维预览</button><button id=\"simulate\">运行仿真</button></div>\n<div class=\"row\"><button id=\"load\">导入方案</button><input type=\"file\" id=\"upload\" accept=\".json\" hidden><button class=\"primary\" id=\"save\">导出全部方案</button></div></nav>\n<style>\n#cadDialog{width:min(900px,96vw);max-height:92vh;padding:22px;border:0;border-radius:15px;color:#17334b;box-shadow:0 15px 65px #0c294638}\n#cadDialog::backdrop{background:#112c42a1}#cadDialog h2{font-size:19px}\n.cadSplit{display:grid;grid-template-columns:1.2fr 1fr;gap:15px;margin:16px 0}\n#cadPane{height:265px;overflow:auto;border:1px solid #dce6eb;border-radius:8px}\n#cadPane td,#cadPane th{padding:5px;font-size:12px;white-space:normal;overflow-wrap:anywhere;text-align:left}\n#cadPane th{position:sticky;top:0;background:#eff5f8;z-index:1;padding:9px 6px}\n#cadPane select{padding:5px;font-size:12px}\n#cadPreview{position:static;width:100%;height:230px;border-radius:9px;background:#edf3f7;cursor:default}\n#cadCount{margin-top:10px;font-size:12px;font-weight:bold}\n#cadMessage{margin:8px 0;font-weight:bold;overflow-wrap:anywhere}\n#cadWarn{color:#8a5920}\n.cadFields{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}\n#cadUnit{display:block;width:100%;margin-top:4px;font-size:14px}\n#cadBar{padding:8px 12px;display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}\n#cadBar small{margin-left:auto}\n.running #cadBar{display:none}\n@media(max-width:750px){.cadSplit{grid-template-columns:1fr}.cadFields{grid-template-columns:1fr 1fr}#cadPane{height:180px}#cadPreview{height:145px}}\n</style>\n<div id=\"cadBar\" class=\"panel\"><b>CAD 图纸</b><button id=\"cadOpen\">导入 DXF</button><small>导出当前方案</small><select id=\"outUnit\" aria-label=\"DXF 导出单位\"><option value=\"4\">毫米</option><option value=\"5\">厘米</option><option value=\"6\">米</option></select><button id=\"cadOut\">导出 DXF</button></div>\n<dialog id=\"cadDialog\">\n<div class=\"row\" style=\"justify-content:space-between\"><h2>导入 CAD 平面图</h2><button id=\"cadClose\">关闭</button></div>\n<p>仅在本地读取 ASCII DXF 的模型空间。请选择一个平行于坐标轴的矩形作为仓库边界。</p>\n<hr><div class=\"row\"><button id=\"cadChoose\" class=\"primary\">选择 DXF 文件</button><input type=\"file\" id=\"cadFile\" accept=\".dxf\" hidden><button id=\"cadDemo\">读取内置示例</button><small>支持闭合矩形多段线或四条独立直线围成的矩形。</small></div>\n<div class=\"cadFields\">\n<label>图纸单位<select id=\"cadUnit\"><option value=\"\">请选择单位</option><option value=\"4\">毫米 mm</option><option value=\"5\">厘米 cm</option><option value=\"6\">米 m</option></select></label>\n<label>仓库净高 m<input id=\"cadHeight\" type=\"number\" step=\"0.1\" value=\"7\"></label>\n<label>默认货架高度 m<input id=\"cadRack\" type=\"number\" step=\"0.1\" value=\"4.5\"></label>\n<label>默认层数<input id=\"cadLevel\" type=\"number\" min=\"1\" max=\"20\" value=\"3\"></label></div>\n<div class=\"cadSplit\">\n<div id=\"cadPane\"><table><thead><tr><th>原图层</th><th>矩形</th><th>跳过</th><th>映射为</th></tr></thead><tbody id=\"cadLayers\"></tbody></table></div>\n<div><svg id=\"cadPreview\"></svg><div id=\"cadCount\"></div></div></div>\n<p>默认高度和层数只用于缺少 LoopFork 扩展数据的设备。文字、块、圆弧、倾斜轮廓等不参与建模。</p>\n<p id=\"cadWarn\"></p><div class=\"row\" style=\"justify-content:space-between\"><p id=\"cadMessage\" role=\"status\"></p><button class=\"primary\" id=\"cadAdd\" disabled>新增为方案</button></div>\n</dialog>\n\n<article><aside class=\"panel\" id=\"flowLeft\" hidden><h3>仿真参数</h3>\n<label>车辆所需净宽<select id=\"widthAGV\" class=\"wide\"><option value=\"8\">0.8 米</option><option value=\"10\">1.0 米</option><option value=\"12\" selected>1.2 米</option><option value=\"16\">1.6 米</option></select></label>\n<label>AGV 数量<select id=\"fleetAGV\" class=\"wide\"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option></select></label>\n<label><input type=\"checkbox\" id=\"net\"> 平面显示可达路网</label><hr><h3>作业批次</h3><p>30 托入库，随后按原货位拣选出库。库容不足时分批执行。</p><hr>\n<p>行驶速度　1 m/s<br>货架交接　5 秒<br>出库卸货　8 秒<br>网格间距　0.25 m</p>\n<hr><button id=\"trips\" class=\"wide\">导出任务 CSV</button>\n</aside>\n\n<aside class=\"panel\" id=\"left\"><h3>设备库</h3><div id=\"tools\"></div><hr>\n<h3>绘图设置</h3>\n<div class=\"row\"><label>单位</label><select id=\"unit\" aria-label=\"单位\"><option value=\"10\">米 m</option><option value=\"0.1\">厘米 cm</option></select></div>\n<div class=\"row\" style=\"margin:8px 0\"><label>网格</label><select id=\"step\" aria-label=\"吸附间距\"><option value=\"1\">0.1 m</option><option value=\"5\" selected>0.5 m</option><option value=\"10\">1 m</option></select></div>\n<label><input type=\"checkbox\" id=\"align\" checked> 边缘自动对齐</label><hr>\n<div class=\"row\"><button id=\"undo\">↶ 撤销</button><button id=\"redo\">↷ 重做</button></div>\n<p style=\"margin-top:10px\">拖动设备调整位置。按 R 旋转，Delete 删除，Esc 退出放置。</p></aside>\n<section class=\"panel\"><div id=\"stats\"></div><div id=\"surface\"><svg id=\"floor\" xmlns=\"http://www.w3.org/2000/svg\"></svg><canvas id=\"space\" hidden></canvas></div><div id=\"message\" role=\"status\"></div><div id=\"timeline\" hidden><div class=\"row\"><button class=\"primary\" id=\"go\">▶ 播放</button><button id=\"restart\">复位</button>\n<input type=\"range\" min=\"0\" step=\"1\" id=\"seek\" aria-label=\"自由布局仿真进度\">\n<span id=\"timer\"></span><select id=\"pace\" aria-label=\"回放倍速\"><option value=\"1\">1×</option><option value=\"8\">8×</option><option value=\"32\" selected>32×</option><option value=\"128\">128×</option></select></div>\n<div class=\"row\" style=\"justify-content:space-between;margin-top:10px\"><b id=\"stocks\"></b><small>蓝 · 空车　橙 · 载货　红 · 不可达</small></div></div>\n</section>\n<aside class=\"panel\" id=\"right\"><h3>仓库属性</h3><label>方案名称<input id=\"name\" maxlength=\"36\"></label>\n<div class=\"fields\" style=\"margin-top:8px\"><label>长度<input id=\"w\" type=\"number\"></label><label>宽度<input id=\"d\" type=\"number\"></label><label>净高<input id=\"h\" type=\"number\"></label><button id=\"size\" style=\"align-self:end\">应用尺寸</button></div><hr>\n<h3 id=\"title\">设备属性</h3><p id=\"empty\">选中设备后，可修改其坐标和尺寸。</p>\n<div id=\"props\"><div class=\"fields\" id=\"inputs\"></div><button id=\"apply\" class=\"primary wide\">应用属性</button>\n<div class=\"row\" id=\"ops\" style=\"margin-top:9px\"><button id=\"rotate\">旋转</button><button id=\"copy\">复制</button><button id=\"remove\">删除</button></div></div></aside>\n<aside class=\"panel\" id=\"flowRight\" hidden><h3>作业结果</h3>\n<small>可达 / 名义货位</small><strong id=\"reachable\"></strong><p id=\"badRacks\"></p><hr>\n<small>末托发运</small><strong id=\"shipment\"></strong>\n<small>全部车辆回站</small><strong id=\"finish\"></strong>\n<small>总行驶里程</small><strong id=\"travel\"></strong>\n<hr><h3>车辆状态</h3><div id=\"carList\"></div></aside>\n</article><div id=\"simTable\" class=\"panel\" hidden><div class=\"row\" style=\"justify-content:space-between;margin-bottom:9px\"><h3 style=\"margin:0\">同参数方案对比</h3><div><button id=\"allPlans\">计算全部方案</button> <button id=\"simCSV\">导出对比 CSV</button></div></div>\n<table><thead><tr><th>方案</th><th>名义货位</th><th>可达货位</th><th>里程 m</th><th>末托发运 s</th><th>全车回站 s</th></tr></thead><tbody id=\"simRows\"></tbody></table>\n<p>使用各方案的首个入库口和首个出库口。AGV 从入库口发车，冲突时推迟发车。平面图绿点为交接点。可达性仅按网格、方形净宽与货架长边判定。</p></div>\n\n<div id=\"compare\" class=\"panel\"><div class=\"row\" style=\"justify-content:space-between;margin-bottom:9px\"><h3 style=\"margin:0\">方案对比</h3><button id=\"report\">导出对比 CSV</button></div>\n<table><thead><tr><th>方案</th><th>面积 m²</th><th>设备占地 m²</th><th>占地率</th><th>体积占比</th><th>货架数</th><th>名义货位</th><th>最窄排间距 m</th><th>入 / 出库口</th></tr></thead><tbody id=\"rows\"></tbody></table></div>\n<p id=\"hint\">按设备外包尺寸计算占地与体积，出入库口不计入。每层按两个货位估算。排间距只比较长边相对且投影重叠的平行货架，不扣除其他障碍物。点击“运行仿真”验证当前布局。顶部“库存仿真”保留原 8 × 5 网格实验。离开前请导出方案文件。</p>\n</div>\n"
+ root.innerHTML="<style>\n*{box-sizing:border-box} :host{display:block;color:#20374b;font:14px Arial,\"Microsoft YaHei\",sans-serif}\nbutton,select,input{font:inherit;color:inherit;background:white;border:1px solid #d3dfe7;border-radius:7px;padding:8px;min-width:0}\nbutton,select{cursor:pointer}button:hover{border-color:#0c8c7e;background:#f0faf8}button:disabled{opacity:.45;cursor:default}\n.on,.on:hover,.primary,.primary:hover{background:#087d73;color:white;border-color:#087d73}\n.row,nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap}nav{justify-content:space-between;margin:14px 0}\n.wrap{max-width:1800px;margin:auto;padding:0 2%}h2,h3,p{margin:0}h2{font-size:21px}h3{font-size:15px;margin-bottom:12px}p,small{font-size:12px;color:#627589;line-height:1.75}\narticle{display:grid;grid-template-columns:185px minmax(0,1fr) 256px;gap:12px}\n.panel{background:white;border:1px solid #d9e2eb;border-radius:13px;overflow:hidden}\naside{padding:16px}.wide{width:100%}hr{border:0;border-top:1px solid #e1e8ef;margin:15px 0}\n#tools button{display:flex;align-items:center;width:100%;gap:10px;margin-top:7px;text-align:left}\n#tools i{width:22px;height:17px;border-radius:3px;flex:none;box-shadow:inset 0 0 0 1px #0001}\n#tools .on i{border:1px solid white}\n#stats{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 0;background:white}\n#stats div{padding-left:14px;border-right:1px solid #e1e8ef}#stats div:last-child{border:0}#stats b{display:block;font-size:21px;line-height:1.5}\nsection{display:flex;flex-direction:column}\n#surface{position:relative;flex:1;min-height:410px;background:#eaf0f5;overflow:hidden}\nsvg,canvas{width:100%;height:100%;display:block;position:absolute;inset:0;touch-action:none;user-select:none}\nsvg{cursor:crosshair}canvas{cursor:grab} [hidden]{display:none!important}\n#message{padding:10px 14px;min-height:42px;font-size:13px;color:#176c63;line-height:1.6}\n#message.warn{color:#a33622;background:#fff3ed}\n.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}\nlabel{font-size:12px;color:#627589}label input{display:block;width:100%;margin-top:4px;font-size:14px;color:#13293b}\nlabel input[type=checkbox]{display:inline;width:auto;accent-color:#087d73}\n#ops button{flex:1}#remove{color:#b34035}#compare{margin:12px 0;padding:14px 16px;overflow:auto}\ntable{width:100%;border-collapse:collapse;text-align:right;font-size:13px;white-space:nowrap}\ntd,th{padding:8px 12px;border-top:1px solid #e2e8ef}th{font-size:12px;color:#647688}td:first-child,th:first-child{text-align:left}\n.active{color:#087d73;background:#eff9f7;font-weight:bold}#planList{max-width:170px}#hint{padding-bottom:20px}\n@media(max-width:1050px){article{grid-template-columns:150px minmax(0,1fr) 210px}aside{padding:10px}#stats b{font-size:17px}}\n@media(max-width:820px){article{grid-template-columns:1fr}#tools{display:flex;gap:4px;flex-wrap:wrap}#tools button{width:auto}#surface{min-height:320px}#stats div{padding-left:6px}#stats small{font-size:10px}#stats b{font-size:15px}}\n#flowRight strong{display:block;font-size:20px;margin:4px 0 10px;color:#087d73}\n#flowLeft select{margin:4px 0 12px}#timeline{padding:12px 15px}#seek{flex:1;min-width:65px;accent-color:#087d73}\n#simTable{margin:12px 0;padding:14px 16px;overflow:auto}#simTable p{margin-top:10px}\n#badRacks{max-height:68px;overflow:auto}#carList p{margin:4px 0}#carList b{color:#087d73}\n.running #left,.running #right,.running #compare,.running #message,.running #newPlan,.running #deletePlan,.running #clonePlan{display:none}\n.running #floor{cursor:default;pointer-events:none}\n#simulate{border-color:#087d73;color:#087d73;font-weight:bold}#simulate.on{color:white}\n</style>\n<div id=\"wrap\" class=\"wrap\">\n<nav><div class=\"row\"><h2>仓库规划</h2><select id=\"planList\" aria-label=\"切换方案\"></select><button id=\"newPlan\">新建</button><button id=\"clonePlan\">复制方案</button><button id=\"deletePlan\">移除</button></div>\n<div class=\"row\"><button id=\"top\" class=\"on\">平面编辑</button><button id=\"orbit\">三维预览</button><button id=\"simulate\">运行仿真</button></div>\n<div class=\"row\"><button id=\"load\">导入方案</button><input type=\"file\" id=\"upload\" accept=\".json\" hidden><button class=\"primary\" id=\"save\">导出全部方案</button></div></nav>\n<style>\n#cadDialog{width:min(900px,96vw);max-height:92vh;padding:22px;border:0;border-radius:15px;color:#17334b;box-shadow:0 15px 65px #0c294638}\n#cadDialog::backdrop{background:#112c42a1}#cadDialog h2{font-size:19px}\n.cadSplit{display:grid;grid-template-columns:1.2fr 1fr;gap:15px;margin:16px 0}\n#cadPane{height:265px;overflow:auto;border:1px solid #dce6eb;border-radius:8px}\n#cadPane td,#cadPane th{padding:5px;font-size:12px;white-space:normal;overflow-wrap:anywhere;text-align:left}\n#cadPane th{position:sticky;top:0;background:#eff5f8;z-index:1;padding:9px 6px}\n#cadPane select{padding:5px;font-size:12px}\n#cadPreview{position:static;width:100%;height:230px;border-radius:9px;background:#edf3f7;cursor:default}\n#cadCount{margin-top:10px;font-size:12px;font-weight:bold}\n#cadMessage{margin:8px 0;font-weight:bold;overflow-wrap:anywhere}\n#cadWarn{color:#8a5920}\n.cadFields{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0}\n#cadUnit{display:block;width:100%;margin-top:4px;font-size:14px}\n#cadBar{padding:8px 12px;display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}\n#cadBar small{margin-left:auto}\n.running #cadBar{display:none}\n@media(max-width:750px){.cadSplit{grid-template-columns:1fr}.cadFields{grid-template-columns:1fr 1fr}#cadPane{height:180px}#cadPreview{height:145px}}\n</style>\n<div id=\"cadBar\" class=\"panel\"><b>CAD 图纸</b><button id=\"cadOpen\">导入 DXF</button><small>导出当前方案</small><select id=\"outUnit\" aria-label=\"DXF 导出单位\"><option value=\"4\">毫米</option><option value=\"5\">厘米</option><option value=\"6\">米</option></select><button id=\"cadOut\">导出 DXF</button></div>\n<dialog id=\"cadDialog\">\n<div class=\"row\" style=\"justify-content:space-between\"><h2>导入 CAD 平面图</h2><button id=\"cadClose\">关闭</button></div>\n<p>仅在本地读取 ASCII DXF 的模型空间。请选择一个平行于坐标轴的矩形作为仓库边界。</p>\n<hr><div class=\"row\"><button id=\"cadChoose\" class=\"primary\">选择 DXF 文件</button><input type=\"file\" id=\"cadFile\" accept=\".dxf\" hidden><button id=\"cadDemo\">读取内置示例</button><small>支持闭合矩形多段线或四条独立直线围成的矩形。</small></div>\n<div class=\"cadFields\">\n<label>图纸单位<select id=\"cadUnit\"><option value=\"\">请选择单位</option><option value=\"4\">毫米 mm</option><option value=\"5\">厘米 cm</option><option value=\"6\">米 m</option></select></label>\n<label>仓库净高 m<input id=\"cadHeight\" type=\"number\" step=\"0.1\" value=\"7\"></label>\n<label>默认货架高度 m<input id=\"cadRack\" type=\"number\" step=\"0.1\" value=\"4.5\"></label>\n<label>默认层数<input id=\"cadLevel\" type=\"number\" min=\"1\" max=\"20\" value=\"3\"></label></div>\n<div class=\"cadSplit\">\n<div id=\"cadPane\"><table><thead><tr><th>原图层</th><th>矩形</th><th>跳过</th><th>映射为</th></tr></thead><tbody id=\"cadLayers\"></tbody></table></div>\n<div><svg id=\"cadPreview\"></svg><div id=\"cadCount\"></div></div></div>\n<p>默认高度和层数只用于缺少 LoopFork 扩展数据的设备。文字、块、圆弧、倾斜轮廓等不参与建模。</p>\n<p id=\"cadWarn\"></p><div class=\"row\" style=\"justify-content:space-between\"><p id=\"cadMessage\" role=\"status\"></p><button class=\"primary\" id=\"cadAdd\" disabled>新增为方案</button></div>\n</dialog>\n\n<style>\n#experiments{display:none;padding:10px 14px;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap}\n.running #experiments{display:flex}#batch{max-width:290px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}\n#storage{margin-left:auto}#expNote:empty{display:none}\n#orderBox,#historyBox{border:0;border-radius:14px;padding:20px;width:min(760px,95vw);color:#17334b}\n#historyBox{width:min(1190px,96vw)}\n#orderBox::backdrop,#historyBox::backdrop{background:#132e46a6}\n.scrollPanel{max-height:46vh;overflow:auto;margin:12px 0}\n.scrollPanel th{background:#edf4f8;position:sticky;top:0}\n.scrollPanel tbody tr:has(input:checked){background:#e3f5ef}\n#orderInfo,#delta{padding:10px;color:#0b6b62;background:#eaf6f4;border-radius:6px;margin-top:12px}\n</style>\n<div class=\"panel\" id=\"experiments\">\n<button id=\"ordersOpen\">Excel 订单</button><b id=\"batch\"></b>\n<small id=\"expNote\" role=\"status\"></small><small id=\"storage\"></small>\n<button id=\"record\" class=\"primary\">保存实验</button><button id=\"historyOpen\">实验历史</button>\n</div>\n<dialog id=\"orderBox\">\n<div class=\"row\" style=\"justify-content:space-between\"><h2>Excel 订单</h2><button id=\"ordersClose\">关闭</button></div>\n<p>首张工作表按模板填写，最多 300 托。按到达秒排序，同秒保留原顺序。每托先入库再出库。</p><hr>\n<div class=\"row\"><button id=\"pickOrder\" class=\"primary\">选择 .xlsx</button><input id=\"orderFile\" type=\"file\" accept=\".xlsx\" hidden><button id=\"orderTemplate\">下载模板</button><button id=\"defaultOrder\">恢复默认 30 托</button></div>\n<div id=\"orderInfo\" role=\"status\"></div>\n<div class=\"scrollPanel\"><table><thead><tr><th>订单号</th><th>SKU</th><th>托数</th><th>到达秒</th></tr></thead><tbody id=\"orderRows\"></tbody></table></div>\n<div class=\"row\" style=\"justify-content:space-between\"><small>仅在本地解析。保存实验时会同时保存订单明细。</small><button id=\"useOrders\" class=\"primary\">应用并重算</button></div>\n</dialog>\n<dialog id=\"historyBox\">\n<div class=\"row\" style=\"justify-content:space-between\"><h2>实验历史</h2><div><button id=\"historyExport\">导出 CSV</button> <button id=\"historyClose\">关闭</button></div></div>\n<p>显示最近 100 条。恢复时重用相同布局或追加新方案，再按历史订单和参数重算。导出选中记录，未选择时导出列表全部记录。</p>\n<div id=\"delta\" role=\"status\"></div><div class=\"scrollPanel\">\n<table><thead><tr><th>对比</th><th>保存时间</th><th>方案</th><th>批次</th><th>托数</th><th>车辆</th><th>净宽 m</th><th>可达货位</th><th>里程 m</th><th>末托发运 s</th><th>回站 s</th><th>操作</th></tr></thead><tbody id=\"records\"></tbody></table></div>\n</dialog>\n\n<article><aside class=\"panel\" id=\"flowLeft\" hidden><h3>仿真参数</h3>\n<label>车辆所需净宽<select id=\"widthAGV\" class=\"wide\"><option value=\"8\">0.8 米</option><option value=\"10\">1.0 米</option><option value=\"12\" selected>1.2 米</option><option value=\"16\">1.6 米</option></select></label>\n<label>AGV 数量<select id=\"fleetAGV\" class=\"wide\"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option></select></label>\n<label><input type=\"checkbox\" id=\"net\"> 平面显示可达路网</label><hr><h3>作业批次</h3><p>按到达时间入库，随后按原货位拣选出库。库容不足时分批执行。</p><hr>\n<p>行驶速度　1 m/s<br>货架交接　5 秒<br>出库卸货　8 秒<br>网格间距　0.25 m</p>\n<hr><button id=\"trips\" class=\"wide\">导出任务 CSV</button>\n</aside>\n\n<aside class=\"panel\" id=\"left\"><h3>设备库</h3><div id=\"tools\"></div><hr>\n<h3>绘图设置</h3>\n<div class=\"row\"><label>单位</label><select id=\"unit\" aria-label=\"单位\"><option value=\"10\">米 m</option><option value=\"0.1\">厘米 cm</option></select></div>\n<div class=\"row\" style=\"margin:8px 0\"><label>网格</label><select id=\"step\" aria-label=\"吸附间距\"><option value=\"1\">0.1 m</option><option value=\"5\" selected>0.5 m</option><option value=\"10\">1 m</option></select></div>\n<label><input type=\"checkbox\" id=\"align\" checked> 边缘自动对齐</label><hr>\n<div class=\"row\"><button id=\"undo\">↶ 撤销</button><button id=\"redo\">↷ 重做</button></div>\n<p style=\"margin-top:10px\">拖动设备调整位置。按 R 旋转，Delete 删除，Esc 退出放置。</p></aside>\n<section class=\"panel\"><div id=\"stats\"></div><div id=\"surface\"><svg id=\"floor\" xmlns=\"http://www.w3.org/2000/svg\"></svg><canvas id=\"space\" hidden></canvas></div><div id=\"message\" role=\"status\"></div><div id=\"timeline\" hidden><div class=\"row\"><button class=\"primary\" id=\"go\">▶ 播放</button><button id=\"restart\">复位</button>\n<input type=\"range\" min=\"0\" step=\"1\" id=\"seek\" aria-label=\"自由布局仿真进度\">\n<span id=\"timer\"></span><select id=\"pace\" aria-label=\"回放倍速\"><option value=\"1\">1×</option><option value=\"8\">8×</option><option value=\"32\" selected>32×</option><option value=\"128\">128×</option></select></div>\n<div class=\"row\" style=\"justify-content:space-between;margin-top:10px\"><b id=\"stocks\"></b><small>蓝 · 空车　橙 · 载货　红 · 不可达</small></div></div>\n</section>\n<aside class=\"panel\" id=\"right\"><h3>仓库属性</h3><label>方案名称<input id=\"name\" maxlength=\"36\"></label>\n<div class=\"fields\" style=\"margin-top:8px\"><label>长度<input id=\"w\" type=\"number\"></label><label>宽度<input id=\"d\" type=\"number\"></label><label>净高<input id=\"h\" type=\"number\"></label><button id=\"size\" style=\"align-self:end\">应用尺寸</button></div><hr>\n<h3 id=\"title\">设备属性</h3><p id=\"empty\">选中设备后，可修改其坐标和尺寸。</p>\n<div id=\"props\"><div class=\"fields\" id=\"inputs\"></div><button id=\"apply\" class=\"primary wide\">应用属性</button>\n<div class=\"row\" id=\"ops\" style=\"margin-top:9px\"><button id=\"rotate\">旋转</button><button id=\"copy\">复制</button><button id=\"remove\">删除</button></div></div></aside>\n<aside class=\"panel\" id=\"flowRight\" hidden><h3>作业结果</h3>\n<small>可达 / 名义货位</small><strong id=\"reachable\"></strong><p id=\"badRacks\"></p><hr>\n<small>末托发运</small><strong id=\"shipment\"></strong>\n<small>全部车辆回站</small><strong id=\"finish\"></strong>\n<small>总行驶里程</small><strong id=\"travel\"></strong>\n<hr><h3>车辆状态</h3><div id=\"carList\"></div></aside>\n</article><div id=\"simTable\" class=\"panel\" hidden><div class=\"row\" style=\"justify-content:space-between;margin-bottom:9px\"><h3 style=\"margin:0\">同参数方案对比</h3><div><button id=\"allPlans\">计算全部方案</button> <button id=\"simCSV\">导出对比 CSV</button></div></div>\n<table><thead><tr><th>方案</th><th>名义货位</th><th>可达货位</th><th>里程 m</th><th>末托发运 s</th><th>全车回站 s</th></tr></thead><tbody id=\"simRows\"></tbody></table>\n<p>使用各方案的首个入库口和首个出库口。AGV 从入库口发车，冲突时推迟发车。平面图绿点为交接点。可达性仅按网格、方形净宽与货架长边判定。</p></div>\n\n<div id=\"compare\" class=\"panel\"><div class=\"row\" style=\"justify-content:space-between;margin-bottom:9px\"><h3 style=\"margin:0\">方案对比</h3><button id=\"report\">导出对比 CSV</button></div>\n<table><thead><tr><th>方案</th><th>面积 m²</th><th>设备占地 m²</th><th>占地率</th><th>体积占比</th><th>货架数</th><th>名义货位</th><th>最窄排间距 m</th><th>入 / 出库口</th></tr></thead><tbody id=\"rows\"></tbody></table></div>\n<p id=\"hint\">按设备外包尺寸计算占地与体积，出入库口不计入。每层按两个货位估算。排间距只比较长边相对且投影重叠的平行货架，不扣除其他障碍物。点击“运行仿真”验证当前布局。顶部“库存仿真”保留原 8 × 5 网格实验。离开前请导出方案文件。</p>\n</div>\n"
  const el=id=>root.getElementById(id), svg=el('floor'), G=geometry
  const clone=v=>JSON.parse(JSON.stringify(v))
  const palette={rack:'#385875',pillar:'#8895a1',pallet:'#d8a05d',inlet:'#06897d',outlet:'#ca642b'}
@@ -1682,7 +1901,15 @@ function launchPlanner(host){
    const v=el(id).valueAsNumber*(raw?1:factor())
    return Math.abs(v-Math.round(v))<1e-7?Math.round(v):NaN
  }
- const flow=mountFlow({el,plans:()=>state.plans,current,three:()=>is3D?render:null})
+ function restore(plan,activate){
+   const idx=state.plans.findIndex(p=>JSON.stringify(p)===JSON.stringify(plan))
+   if(idx<0&&state.plans.length>=20)return false
+   activate()
+   const next=clone(state)
+   next.index=idx<0?next.plans.push(plan)-1:idx
+   return commit(next,-1)
+ }
+ const flow=mountFlow({el,restore,plans:()=>state.plans,current,three:()=>is3D?render:null})
  function layoutMode(on){
    running=on;drag=null;tool='';selected=-1
    el('wrap').classList.toggle('running',on)

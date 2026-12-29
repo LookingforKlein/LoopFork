@@ -82,7 +82,9 @@ const metricFlow=(()=>{
  }
  // Reserve an entire round trip before launch. Check swept squares for
  // every quarter-second, including opposite-direction and crossing paths.
- function schedule(map,count=3,total=30){
+ function schedule(map,count=3,total=30,orders=null){
+   const loads=orders?.flatMap(row=>Array(row.qty).fill(row))
+   if(loads)total=loads.length
    if(map.error)return {...map,trips:[],ticks:0,metres:0}
    const {start,end,x,y,width,inlet,outlet}=map
    const back=trace(start,outlet),available=Array(count).fill(0)
@@ -124,11 +126,12 @@ const metricFlow=(()=>{
            for(let k=1;k<back.length;k++)route.push(back[k])
          }
          const car=available.indexOf(Math.min(...available))
-         let begin=Math.max(available[car],depart)
+         const order=loads?.[offset+j]
+         let begin=Math.max(available[car],depart,(order?.release||0)*4)
          while(begin<ticks&&conflict(route,begin))begin++
          const finish=begin+route.length-1
          const distance=(route.length-1-20-(incoming?0:32))/4
-         trips.push({car,begin,finish,transfer:begin+transfer,delivery:begin+delivery,
+         trips.push({order,car,begin,finish,transfer:begin+transfer,delivery:begin+delivery,
            path:route,incoming,rack:r.id,slot:l,pallet:offset+j+1,distance})
          available[car]=finish;depart=begin+1;ticks=Math.max(ticks,finish)
          if(!incoming)shipped=Math.max(shipped,begin+delivery)

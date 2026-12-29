@@ -1,5 +1,6 @@
 """Build the offline page, including vendor attribution."""
 import json
+import base64
 from random import Random
 from pathlib import Path
 from model import ROAD, PICKS, FLEETS, simulate
@@ -22,8 +23,9 @@ page = page.replace("/*MONITOR*/", read("monitor.js"))
 page = page.replace("/*STOCK*/", read("inventory.js")+"\n"+read("stock_panel.js"))
 page = page.replace("/*ACCESS*/", json.dumps(json.loads(read("examples/all-access.json"))["layout"]))
 cad = read("cad.js").replace("/*DXF_TEMPLATE*/null", json.dumps(read("cad_template.txt")))
-planner = read("planner.js").replace("/*MARKUP*/", json.dumps(read("planner.html").replace("<!--CAD-->", read("cad_dialog.html")), ensure_ascii=False))
-page = page.replace("/*PLANNER*/", read("geometry.js")+"\n"+cad+"\n"+read("cad_panel.js")+"\n"+read("metric_flow.js")+"\n"+read("flow_panel.js")+"\n"+read("planner3d.js")+"\n"+planner)
+history = read("history.js").replace("/*TEMPLATE64*/",base64.b64encode((base/"examples/orders.xlsx").read_bytes()).decode())
+planner = read("planner.js").replace("/*MARKUP*/", json.dumps(read("planner.html").replace("<!--HISTORY-->",read("history.html")).replace("<!--CAD-->", read("cad_dialog.html")), ensure_ascii=False))
+page = page.replace("/*PLANNER*/", read("geometry.js")+"\n"+cad+"\n"+read("cad_panel.js")+"\n"+read("metric_flow.js")+"\n"+read("orders.js")+"\n"+history+"\n"+read("flow_panel.js")+"\n"+read("planner3d.js")+"\n"+planner)
 engine = "/*" + read("vendor/THREE-LICENSE.txt") + "*/\n" + read("vendor/three.min.js")
 page = page.replace("/*ENGINE*/", engine).replace("/*SCENE*/", read("scene.js"))
 page = page.replace("/*DATA*/", json.dumps(data, separators=(",", ":")))

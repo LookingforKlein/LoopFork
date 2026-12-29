@@ -6,6 +6,16 @@
 
 Extract the archive and open LoopFork.html offline. On Windows, run desktop.py in PyCharm for an Edge or Chrome app window. The interface is in Chinese. Use 切换轻量模式 for the Canvas fallback.
 
+## v0.10 · Order import and experiment history
+
+Use 自由规划 → 运行仿真 → Excel 订单. Select [orders.xlsx](examples/orders.xlsx), preview the batch and click 应用并重算. Use the first sheet with four columns in order: 订单号 (unique order ID), SKU, 托数 (positive pallet count), 到达秒 (integer release time, 0–86400 s). Use text IDs. Only plain values in unencrypted XLSX files up to 5 MB, 4 MB per parsed XML part and 300 pallets per batch are supported. Use a recent Edge or Chrome browser.
+
+Orders are sequenced by release time, then sheet order. Each pallet makes one storage trip and one retrieval trip. SKU is tracked, not used for slot prioritization. In the sample, six orders total twelve pallets. With three vehicles and 1.2 m clearance, A returns in 928.5 s over 1353.5 m and B returns in 897.5 s over 1413.5 m.
+
+Click 保存实验 to save a run. In 实验历史 select two records for a difference report, export a summary CSV or restore and recompute a run. The list shows the latest 100 records. Saving retains plain-text orders and layouts. The offline HTML file uses browser-local storage. Running desktop.py starts a loopback-only service and uses ~/LoopFork/experiments.sqlite3 instead. Keep the process running during use. The two histories are separate. See [sample SQL](examples/analysis.sql). Run `python -m unittest` and `node test_orders.js` to check persistence and scheduling.
+
+![Experiment comparison](docs/history.png)
+
 ## v0.9 · CAD exchange
 
 ![DXF layer mapping](docs/cad.png)

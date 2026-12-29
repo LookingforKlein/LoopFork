@@ -41,10 +41,11 @@ td,th{padding:8px 12px;border-top:1px solid #e2e8ef}th{font-size:12px;color:#647
 <div class="row"><button id="top" class="on">平面编辑</button><button id="orbit">三维预览</button><button id="simulate">运行仿真</button></div>
 <div class="row"><button id="load">导入方案</button><input type="file" id="upload" accept=".json" hidden><button class="primary" id="save">导出全部方案</button></div></nav>
 <!--CAD-->
+<!--HISTORY-->
 <article><aside class="panel" id="flowLeft" hidden><h3>仿真参数</h3>
 <label>车辆所需净宽<select id="widthAGV" class="wide"><option value="8">0.8 米</option><option value="10">1.0 米</option><option value="12" selected>1.2 米</option><option value="16">1.6 米</option></select></label>
 <label>AGV 数量<select id="fleetAGV" class="wide"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option></select></label>
-<label><input type="checkbox" id="net"> 平面显示可达路网</label><hr><h3>作业批次</h3><p>30 托入库，随后按原货位拣选出库。库容不足时分批执行。</p><hr>
+<label><input type="checkbox" id="net"> 平面显示可达路网</label><hr><h3>作业批次</h3><p>按到达时间入库，随后按原货位拣选出库。库容不足时分批执行。</p><hr>
 <p>行驶速度　1 m/s<br>货架交接　5 秒<br>出库卸货　8 秒<br>网格间距　0.25 m</p>
 <hr><button id="trips" class="wide">导出任务 CSV</button>
 </aside>
