@@ -1,0 +1,54 @@
+<style>
+*{box-sizing:border-box} :host{display:block;color:#20374b;font:14px Arial,"Microsoft YaHei",sans-serif}
+button,select,input{font:inherit;color:inherit;background:white;border:1px solid #d3dfe7;border-radius:7px;padding:8px;min-width:0}
+button,select{cursor:pointer}button:hover{border-color:#0c8c7e;background:#f0faf8}button:disabled{opacity:.45;cursor:default}
+.on,.on:hover,.primary,.primary:hover{background:#087d73;color:white;border-color:#087d73}
+.row,nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap}nav{justify-content:space-between;margin:14px 0}
+.wrap{max-width:1800px;margin:auto;padding:0 2%}h2,h3,p{margin:0}h2{font-size:21px}h3{font-size:15px;margin-bottom:12px}p,small{font-size:12px;color:#627589;line-height:1.75}
+article{display:grid;grid-template-columns:185px minmax(0,1fr) 256px;gap:12px}
+.panel{background:white;border:1px solid #d9e2eb;border-radius:13px;overflow:hidden}
+aside{padding:16px}.wide{width:100%}hr{border:0;border-top:1px solid #e1e8ef;margin:15px 0}
+#tools button{display:flex;align-items:center;width:100%;gap:10px;margin-top:7px;text-align:left}
+#tools i{width:22px;height:17px;border-radius:3px;flex:none;box-shadow:inset 0 0 0 1px #0001}
+#tools .on i{border:1px solid white}
+#stats{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 0;background:white}
+#stats div{padding-left:14px;border-right:1px solid #e1e8ef}#stats div:last-child{border:0}#stats b{display:block;font-size:21px;line-height:1.5}
+section{display:flex;flex-direction:column}
+#surface{position:relative;flex:1;min-height:410px;background:#eaf0f5;overflow:hidden}
+svg,canvas{width:100%;height:100%;display:block;position:absolute;inset:0;touch-action:none;user-select:none}
+svg{cursor:crosshair}canvas{cursor:grab} [hidden]{display:none!important}
+#message{padding:10px 14px;min-height:42px;font-size:13px;color:#176c63;line-height:1.6}
+#message.warn{color:#a33622;background:#fff3ed}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}
+label{font-size:12px;color:#627589}label input{display:block;width:100%;margin-top:4px;font-size:14px;color:#13293b}
+label input[type=checkbox]{display:inline;width:auto;accent-color:#087d73}
+#ops button{flex:1}#remove{color:#b34035}#compare{margin:12px 0;padding:14px 16px;overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:13px;white-space:nowrap}
+td,th{padding:8px 12px;border-top:1px solid #e2e8ef}th{font-size:12px;color:#647688}td:first-child,th:first-child{text-align:left}
+.active{color:#087d73;background:#eff9f7;font-weight:bold}#planList{max-width:170px}#hint{padding-bottom:20px}
+@media(max-width:1050px){article{grid-template-columns:150px minmax(0,1fr) 210px}aside{padding:10px}#stats b{font-size:17px}}
+@media(max-width:820px){article{grid-template-columns:1fr}#tools{display:flex;gap:4px;flex-wrap:wrap}#tools button{width:auto}#surface{min-height:320px}#stats div{padding-left:6px}#stats small{font-size:10px}#stats b{font-size:15px}}
+</style>
+<div class="wrap">
+<nav><div class="row"><h2>仓库规划</h2><select id="planList" aria-label="切换方案"></select><button id="newPlan">新建</button><button id="clonePlan">复制方案</button><button id="deletePlan">移除</button></div>
+<div class="row"><button id="top" class="on">平面编辑</button><button id="orbit">三维预览</button></div>
+<div class="row"><button id="load">导入方案</button><input type="file" id="upload" accept=".json" hidden><button class="primary" id="save">导出全部方案</button></div></nav>
+<article>
+<aside class="panel"><h3>设备库</h3><div id="tools"></div><hr>
+<h3>绘图设置</h3>
+<div class="row"><label>单位</label><select id="unit" aria-label="单位"><option value="10">米 m</option><option value="0.1">厘米 cm</option></select></div>
+<div class="row" style="margin:8px 0"><label>网格</label><select id="step" aria-label="吸附间距"><option value="1">0.1 m</option><option value="5" selected>0.5 m</option><option value="10">1 m</option></select></div>
+<label><input type="checkbox" id="align" checked> 边缘自动对齐</label><hr>
+<div class="row"><button id="undo">↶ 撤销</button><button id="redo">↷ 重做</button></div>
+<p style="margin-top:10px">拖动设备调整位置。按 R 旋转，Delete 删除，Esc 退出放置。</p></aside>
+<section class="panel"><div id="stats"></div><div id="surface"><svg id="floor" xmlns="http://www.w3.org/2000/svg"></svg><canvas id="space" hidden></canvas></div><div id="message" role="status"></div></section>
+<aside class="panel"><h3>仓库属性</h3><label>方案名称<input id="name" maxlength="36"></label>
+<div class="fields" style="margin-top:8px"><label>长度<input id="w" type="number"></label><label>宽度<input id="d" type="number"></label><label>净高<input id="h" type="number"></label><button id="size" style="align-self:end">应用尺寸</button></div><hr>
+<h3 id="title">设备属性</h3><p id="empty">选中设备后，可修改其坐标和尺寸。</p>
+<div id="props"><div class="fields" id="inputs"></div><button id="apply" class="primary wide">应用属性</button>
+<div class="row" id="ops" style="margin-top:9px"><button id="rotate">旋转</button><button id="copy">复制</button><button id="remove">删除</button></div></div></aside>
+</article>
+<div id="compare" class="panel"><div class="row" style="justify-content:space-between;margin-bottom:9px"><h3 style="margin:0">方案对比</h3><button id="report">导出对比 CSV</button></div>
+<table><thead><tr><th>方案</th><th>面积 m²</th><th>设备占地 m²</th><th>占地率</th><th>体积占比</th><th>货架数</th><th>名义货位</th><th>最窄排间距 m</th><th>入 / 出库口</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="hint">按设备外包尺寸计算占地与体积，出入库口不计入。每层按两个货位估算。排间距只比较长边相对且投影重叠的平行货架，不扣除其他障碍物。自由布局只做几何规划，库存仿真仍使用独立的 8 × 5 网格。离开前请导出方案文件。</p>
+</div>

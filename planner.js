@@ -1,0 +1,241 @@
+function launchPlanner(host){
+ const root=host.attachShadow({mode:'open'})
+ root.innerHTML=/*MARKUP*/
+ const el=id=>root.getElementById(id), svg=el('floor'), G=geometry
+ const clone=v=>JSON.parse(JSON.stringify(v))
+ const palette={rack:'#385875',pillar:'#8895a1',pallet:'#d8a05d',inlet:'#06897d',outlet:'#ca642b'}
+ const defaults={rack:[40,15,45,3],pillar:[10,10,50,1],pallet:[12,10,12,1],inlet:[40,15,32,1],outlet:[40,15,32,1]}
+ const shape=(type,x,y)=>{
+   const [w,d,h,levels]=defaults[type]
+   return {type,x,y,w,d,h,levels}
+ }
+ const demo={name:'A · 横向通道',w:320,d:200,h:70,items:[]}
+ for(const y of [30,65,115,150])for(const x of [30,85,140,195,250])demo.items.push(shape('rack',x,y))
+ demo.items.push(shape('inlet',30,185),shape('outlet',250,185),shape('pillar',5,95),shape('pillar',305,95))
+ const denser=clone(demo);denser.name='B · 增加中排'
+ for(const x of [30,85,140,195,250])denser.items.push(shape('rack',x,90))
+ let state={plans:[demo,denser],index:0},selected=0,tool='',drag=null,is3D=false
+ let past=[],future=[],render=null
+ const current=()=>state.plans[state.index]
+ const factor=()=>Number(el('unit').value)
+ const fields={x:'左侧 X',y:'顶部 Y',w:'沿 X 尺寸',d:'沿 Y 尺寸',h:'高度',levels:'层数'}
+ el('inputs').innerHTML=Object.entries(fields).map(([k,n])=>'<label>'+n+'<input type="number" id="o'+k+'"></label>').join('')
+ const nameOf=(item,i)=>G.names[item.type]+' '+String(i+1).padStart(2,'0')
+ const note=(text,bad=false)=>{el('message').textContent=text;el('message').className=bad?'warn':''}
+ function commit(next,pick=selected){
+   if(next.plans.length>20){note('单文件最多保存 20 套方案',true);return false}
+   for(const p of next.plans){
+     const issue=G.check(p)
+     if(issue){paint();note(issue+'，本次修改未生效。',true);return false}
+   }
+   past.push(state);if(past.length>60)past.shift()
+   future=[];state=next;selected=pick;refresh()
+   return true
+ }
+ function edit(change,pick=selected){
+   const next=clone(state)
+   change(next.plans[next.index])
+   return commit(next,pick)
+ }
+ function undo(from,to){
+   if(!from.length)return
+   to.push(state);state=from.pop();selected=-1;drag=null;refresh()
+ }
+ el('undo').onclick=()=>undo(past,future)
+ el('redo').onclick=()=>undo(future,past)
+ function use(type){
+   if(is3D)toggle(false)
+   tool=type
+   for(const b of el('tools').children)b.classList.toggle('on',b.dataset.kind===type)
+   note(type?'点击仓库内放置'+G.names[type]+(G.isGate({type})?'，自动吸附到最近的墙边。':'，可连续放置。'):'拖动设备移动，或在右侧精确输入坐标。')
+ }
+ for(const type of ['',...G.types]){
+   const b=document.createElement('button')
+   b.dataset.kind=type
+   b.innerHTML=type?'<i style="background:'+palette[type]+'"></i>'+G.names[type]:'↖　选择 / 移动'
+   b.onclick=()=>use(type);el('tools').append(b)
+ }
+ const fmt=n=>Number((n/factor()).toFixed(2))
+ function setField(id,value,raw=false){el(id).value=raw?value:fmt(value);el(id).step=raw?1:fmt(1)}
+ function value(id,raw=false){
+   const v=el(id).valueAsNumber*(raw?1:factor())
+   return Math.abs(v-Math.round(v))<1e-7?Math.round(v):NaN
+ }
+ function refresh(){
+   const p=current(),o=p.items[selected],m=G.metrics(p)
+   el('deletePlan').disabled=state.plans.length===1
+   el('undo').disabled=!past.length;el('redo').disabled=!future.length
+   el('planList').replaceChildren(...state.plans.map((p,i)=>new Option(p.name,i)))
+   el('planList').value=state.index
+   el('name').value=p.name
+   for(const k of ['w','d','h'])setField(k,p[k])
+   el('title').textContent=o?nameOf(o,selected)+' · '+(factor()===10?'m':'cm'):'设备属性'
+   el('empty').hidden=!!o;el('props').hidden=!o
+   if(o)for(const k in fields){
+     setField('o'+k,o[k],k==='levels')
+     el('o'+k).parentElement.hidden=k==='levels'&&o.type!=='rack'
+   }
+   el('stats').innerHTML=[['仓库面积',+m.area.toFixed(2)+' m²'],['设备占地率',m.coverage.toFixed(1)+'%'],['体积占比',m.volume.toFixed(1)+'%'],['名义货位',m.slots]].map(([a,b])=>'<div><small>'+a+'</small><b>'+b+'</b></div>').join('')
+   el('rows').replaceChildren()
+   state.plans.forEach((v,i)=>{
+     const r=el('rows').insertRow()
+     if(i===state.index)r.className='active'
+     for(const val of stats(v))r.insertCell().textContent=val
+   })
+   if(is3D){for(const b of el('tools').children)b.classList.remove('on');render(p,selected);note('拖动旋转 · 滚轮缩放 · 双击复位。返回平面编辑可移动设备。')}
+   else{paint();use(tool)}
+ }
+ function stats(p){
+   const m=G.metrics(p)
+   return [p.name,m.area.toFixed(2),m.footprint.toFixed(2),m.coverage.toFixed(2)+'%',m.volume.toFixed(2)+'%',m.racks,m.slots,G.closestRows(p)?(G.closestRows(p).gap/10).toFixed(2):'—',['inlet','outlet'].map(type=>p.items.filter(v=>v.type===type).length).join(' / ')]
+ }
+ function paint(){
+   const p=current(),s=Math.max(p.w/32,p.d/19),g=+el('step').value
+   const u=factor()===10?'m':'cm'
+   svg.setAttribute('viewBox',[-s*2.6,-s*2.4,p.w+s*5.2,p.d+s*4.8].join(' '))
+   let out='<defs><pattern id="lines" width="'+g+'" height="'+g+'" patternUnits="userSpaceOnUse"><path d="M0 '+g+'V0H'+g+'" stroke="#d7e2eb" stroke-width=".35" fill="none"/></pattern></defs>'
+   out+='<rect width="'+p.w+'" height="'+p.d+'" fill="#fff"/><rect width="'+p.w+'" height="'+p.d+'" fill="url(#lines)" stroke="#638299" stroke-width=".9"/>'
+   out+='<g font-family="Arial" font-size="'+s*.65+'" text-anchor="middle" fill="#48677b"><text x="'+p.w/2+'" y="'+(-.8*s)+'">'+fmt(p.w)+' '+u+'</text><text transform="translate('+(-s*.9)+' '+p.d/2+') rotate(-90)">'+fmt(p.d)+' '+u+'</text></g>'
+   p.items.forEach((original,i)=>{
+     const moving=drag&&i===selected,o=moving?drag.item:original
+     const {x,y,w,d,type}=o, mark=i===selected
+     const bad=moving&&p.items.some((v,n)=>n!==i&&G.overlap(o,v))
+     const col=bad?'#c43a34':palette[type],line=mark?s*.18:0
+     out+='<g data-i="'+i+'" transform="translate('+x+' '+y+')" style="cursor:move"><rect width="'+w+'" height="'+d+'" rx=".6" fill="'+col+'" stroke="'+(bad?'#c43a34':'#06b8a4')+'" stroke-width="'+line+'"/>'
+     if(type==='rack'){
+       const vertical=d>w
+       out+='<g transform="'+(vertical?'translate('+w+' 0) rotate(90)':'')+'">'
+       const a=Math.max(w,d),b=Math.min(w,d)
+       for(const y0 of [0,b*.86])out+='<rect width="'+a+'" height="'+b*.14+'" y="'+y0+'" fill="#f5a54f"/>'
+       out+='</g>'
+     }
+     const label=type==='rack'?'R'+String(i+1).padStart(2,'0'):type==='inlet'?'IN':type==='outlet'?'OUT':''
+     out+='<text transform="translate('+w/2+' '+d/2+') rotate('+(d>w?-90:0)+')" text-anchor="middle" dominant-baseline="central" fill="white" font-size="'+Math.min(s*.62,Math.min(w,d)*.52,Math.max(w,d)/3)+'">'+label+'</text></g>'
+   })
+   const pair=G.closestRows(p)
+   if(pair&&!drag){
+     const {start,end,center,vertical,gap}=pair
+     const x=vertical?(start+end)/2:center,y=vertical?center:(start+end)/2
+     const line=vertical?'M'+start+' '+y+'H'+end:'M'+x+' '+start+'V'+end
+     const label=fmt(gap)+' '+u
+     out+='<g pointer-events="none"><path d="'+line+'" fill="none" stroke="#be4924" stroke-width=".85"/>'
+     out+='<text x="'+(vertical?x:x+s*.4)+'" y="'+(vertical?y-s*.4:y+s*.2)+'" text-anchor="'+(vertical?'middle':'start')+'" font-size="'+s*.55+'" font-weight="bold" stroke="white" stroke-width="2" paint-order="stroke" fill="#bb491e">'+label+'</text></g>'
+   }
+   svg.innerHTML=out
+ }
+ function xy(e){
+   const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY
+   return pt.matrixTransform(svg.getScreenCTM().inverse())
+ }
+ function snap(o,x,y){return G.move(current(),o,x,y,+el('step').value,el('align').checked)}
+ svg.onpointerdown=e=>{
+   if(e.button!==0)return
+   const {x,y}=xy(e),p=current()
+   if(x<0||x>p.w||y<0||y>p.d)return
+   if(tool){
+     const o=shape(tool,0,0);o.h=Math.min(o.h,p.h)
+     const item=snap(o,x-o.w/2,y-o.d/2)
+     edit(p=>p.items.push(item),p.items.length);return
+   }
+   selected=Number(e.target.closest('[data-i]')?.dataset.i??-1)
+   const o=p.items[selected];refresh()
+   if(o){svg.setPointerCapture(e.pointerId);drag={item:o,dx:x-o.x,dy:y-o.y}}
+ }
+ svg.onpointermove=e=>{
+   if(!drag)return
+   const {x,y}=xy(e)
+   drag.item=snap(current().items[selected],x-drag.dx,y-drag.dy)
+   paint();note('X '+fmt(drag.item.x)+'　Y '+fmt(drag.item.y)+'　·　松开确认移动')
+ }
+ svg.onpointerup=()=>{
+   if(!drag)return
+   const item=drag.item,old=current().items[selected];drag=null
+   if(old.x!==item.x||old.y!==item.y)edit(p=>p.items[selected]=item)
+   else refresh()
+ }
+ svg.onpointercancel=()=>{drag=null;refresh()}
+ el('unit').onchange=refresh;el('step').onchange=paint
+ el('size').onclick=()=>edit(p=>{
+   p.name=el('name').value.trim()
+   const w=value('w'),d=value('d')
+   for(const o of p.items)if(G.isGate(o)){
+     if(o.x+o.w===p.w)o.x=w-o.w
+     if(o.y+o.d===p.d)o.y=d-o.d
+   }
+   Object.assign(p,{w,d,h:value('h')})
+ })
+ el('apply').onclick=()=>edit(p=>{for(const k in fields)p.items[selected][k]=value('o'+k,k==='levels')})
+ el('rotate').onclick=()=>edit(p=>{
+   const o=p.items[selected];[o.w,o.d]=[o.d,o.w]
+   if(G.isGate(o))Object.assign(o,G.move(p,o,o.x,o.y,1,false))
+ })
+ el('remove').onclick=()=>edit(p=>p.items.splice(selected,1),-1)
+ el('copy').onclick=()=>{
+   const p=current(),o=p.items[selected],xs=new Set([0,p.w-o.w]),ys=new Set([0,p.d-o.d])
+   for(const b of p.items){xs.add(b.x);xs.add(b.x+b.w);ys.add(b.y);ys.add(b.y+b.d)}
+   const candidates=[]
+   for(const x of xs)for(const y of ys)if(x>=0&&y>=0&&x+o.w<=p.w&&y+o.d<=p.d)candidates.push({x,y,dist:Math.abs(x-o.x)+Math.abs(y-o.y)})
+   for(const {x,y} of candidates.sort((a,b)=>a.dist-b.dist)){
+     const copy={...o,x,y}
+     if(G.isGate(copy)&&x&&y&&x+o.w!==p.w&&y+o.d!==p.d)continue
+     if(!p.items.some(b=>G.overlap(b,copy))){edit(v=>v.items.push(copy),p.items.length);return}
+   }
+   note('未找到空位，请先腾出空间。',true)
+ }
+ el('deletePlan').onclick=()=>{
+   if(state.plans.length<2)return
+   const next=clone(state)
+   next.plans.splice(next.index,1)
+   next.index=Math.min(next.index,next.plans.length-1)
+   commit(next,-1);note('方案已移除，可点击撤销恢复。')
+ }
+ el('planList').onchange=()=>{state={...state,index:+el('planList').value};selected=-1;refresh()}
+ for(const id of ['newPlan','clonePlan'])el(id).onclick=()=>{
+   const next=clone(state),p=clone(current())
+   if(id==='newPlan')p.items=[]
+   p.name=(id==='newPlan'?'新方案 ':p.name.slice(0,26)+' 副本 ')+(next.plans.length+1)
+   next.index=next.plans.push(p)-1;commit(next,-1)
+ }
+ el('save').onclick=()=>{
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'LoopFork-metric-1',...state},null,2)],{type:'application/json'}))
+   a.download='LoopFork-plans.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+ }
+ el('load').onclick=()=>el('upload').click()
+ el('upload').onchange=async e=>{
+   const file=e.target.files[0];if(!file)return
+   try{
+     if(file.size>3000000)throw Error()
+     const {format,plans,index}=JSON.parse(await file.text())
+     if(format!=='LoopFork-metric-1'||!Array.isArray(plans)||!Number.isInteger(index)||index<0||index>=plans.length)throw Error()
+     if(commit({plans,index},-1))note('已载入 '+plans.length+' 套方案，可撤销恢复原方案。')
+   }catch{note('无法导入，请选择自由规划导出的 JSON 文件。',true)}
+   el('upload').value=''
+ }
+ el('report').onclick=()=>{
+   const rows=['方案,面积m²,设备占地m²,占地率,体积占比,货架数,名义货位,最窄排间距m,入库口与出库口']
+   for(const p of state.plans){
+     const cells=stats(p);cells[0]='"'+p.name.replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"'
+     rows.push(cells.join(','))
+   }
+   downloadCsv('LoopFork-comparison.csv',rows)
+ }
+ function toggle(on){
+   if(on&&!render){
+     try{render=makePlanner3D(el('space'))}catch{note('WebGL 不可用，仍可使用平面编辑。',true);return}
+   }
+   is3D=on;tool='';drag=null
+   svg.hidden=on;svg.style.display=on?'none':'block';el('space').hidden=!on
+   el('top').classList.toggle('on',!on);el('orbit').classList.toggle('on',on)
+   refresh()
+ }
+ el('top').onclick=()=>toggle(false);el('orbit').onclick=()=>toggle(true)
+ window.addEventListener('keydown',e=>{
+   if(host.hidden||e.ctrlKey||e.metaKey||drag||['INPUT','SELECT'].includes(root.activeElement?.tagName))return
+   if(e.key==='Escape')use('')
+   if(selected>=0&&e.key==='Delete')el('remove').click()
+   if(selected>=0&&e.key.toLowerCase()==='r')el('rotate').click()
+ })
+ new ResizeObserver(()=>{if(is3D&&!host.hidden)render(current(),selected)}).observe(el('surface'))
+ refresh()
+}

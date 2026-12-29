@@ -2,7 +2,7 @@
 <rect width="960" height="142" rx="14" fill="#12293b"/>
 <path fill="none" stroke="#52ddbe" stroke-width="12" d="M78 106H47V36H114V82H77M68 63V103"/>
 <text x="145" y="86" font-family="Arial,sans-serif" font-size="52" font-weight="bold" fill="white">LoopFork</text>
-<g font-size="16" font-family="monospace" fill="#a9cbd6"><text x="432" y="65">WAREHOUSE SIMULATION</text><text x="432" y="91" fill="#52ddbe">AGV ROUTING   /   v0.6</text></g>
+<g font-size="16" font-family="monospace" fill="#a9cbd6"><text x="432" y="65">WAREHOUSE SIMULATION</text><text x="432" y="91" fill="#52ddbe">AGV ROUTING   /   v0.7</text></g>
 <g fill="none" stroke-linejoin="round" stroke-width="6"><rect x="730" y="30" width="184" height="82" rx="12" stroke="#496677"/><path d="M730 45V30H804V112H865" stroke="#52ddbe"/></g>
 <rect x="793" y="57" width="22" height="22" rx="5" fill="#ffb852"/><circle cx="865" cy="112" r="8" fill="#fff"/>
 </svg>

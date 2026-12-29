@@ -8,7 +8,17 @@ Extract the archive and open LoopFork.html offline. On Windows, run desktop.py i
 
 ![Warehouse replay](docs/preview.png)
 
-## v0.6 · Inventory operations (default)
+## v0.7 · Metric layout planner (default)
+
+![Metric planner](docs/planner.png)
+
+Switch between A and B to compare two 32 × 20 m layouts with 7 m clear height. The extra row increases nominal storage from 120 to 150 slots but reduces the narrowest spacing between facing parallel rack rows from 2 m to 1 m. Clearance ignores other obstacles and does not establish vehicle access or safety. Footprint and volume fractions use equipment bounding boxes, excluding gates. Each rack level represents two slots.
+
+Click a tool then click the plan to place equipment. Press Esc to exit placement, R to rotate, or Delete to remove. The origin is the upper left. Enter dimensions in metres or centimetres at 10 cm resolution. Gates snap to the perimeter. Overlaps and out-of-bounds edits are rejected. In 3D, drag to orbit, scroll to zoom and double-click to reset.
+
+Export all plans as JSON before closing. Import replaces the set and can be undone. Export the comparison as CSV. Run `node test_geometry.js` for geometry checks. The free layout is independent of the 8 × 5 simulation grid. Click 库存仿真 in the header for the experiments below.
+
+## v0.6 · Inventory operations
 
 ![Inventory replay](docs/inventory.png)
 
