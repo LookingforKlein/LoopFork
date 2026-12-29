@@ -64,6 +64,10 @@ nav{margin:9px 0}
 #groupTools button{font-size:13px}
 #arrayOpen{margin:3px 0 10px;color:#087d73;border-color:#80b8b0}
 #groupTools p{margin-bottom:10px}
+#cameraBar{position:absolute;left:10px;top:10px;padding:5px 10px;background:#fffffff2;box-shadow:0 2px 8px #1e344814;border-radius:9px}
+#cameraBar button{padding:5px 10px}
+#vehicleTags button{position:absolute;transform:translate(-50%,-105%);padding:2px 5px;font:bold 11px Arial;color:white;border:1px solid white;box-shadow:0 2px 4px #12273833;border-radius:6px}
+#space[hidden]~div{display:none}
 </style>
 <div id="wrap" class="wrap">
 <nav><div class="row"><h2>仓库规划</h2><select id="planList" aria-label="切换方案"></select><button id="rename">重命名</button><input id="name" maxlength="36" aria-label="方案名称" hidden><button id="newPlan">新建</button><button id="clonePlan">复制方案</button><button id="deletePlan">移除</button></div>
@@ -96,7 +100,8 @@ nav{margin:9px 0}
 <label><input type="checkbox" id="align" checked> 边缘自动对齐</label><br><label><input id="dimensions" type="checkbox" checked> 标注选区尺寸</label><hr>
 <div class="row"><button id="undo">↶ 撤销</button><button id="redo">↷ 重做</button></div>
 <p style="margin-top:10px">Shift 点选或拖框多选。滚轮缩放，拖空白平移。按 R 旋转，Delete 删除，Esc 退出放置。</p></aside>
-<section class="panel"><div id="surface"><svg id="floor" xmlns="http://www.w3.org/2000/svg"></svg><canvas id="space" hidden></canvas></div><div id="message" role="status"></div><div id="timeline" hidden><div class="row"><button class="primary" id="go">▶ 播放</button><button id="restart">复位</button>
+<section class="panel"><div id="surface"><svg id="floor" xmlns="http://www.w3.org/2000/svg"></svg><canvas id="space" hidden></canvas><div id="vehicleTags"></div>
+<div class="row" id="cameraBar"><button id="overhead">俯视</button><label><input type="checkbox" id="wallToggle" checked> 墙体</label><label><input type="checkbox" id="lite3D"> 轻量</label><small>左键旋转 · 右键平移</small></div></div><div id="message" role="status"></div><div id="timeline" hidden><div class="row"><button class="primary" id="go">▶ 播放</button><button id="restart">复位</button>
 <input type="range" min="0" step="1" id="seek" aria-label="自由布局仿真进度">
 <span id="timer"></span><select id="pace" aria-label="回放倍速"><option value="1">1×</option><option value="8">8×</option><option value="32" selected>32×</option><option value="128">128×</option></select></div>
 <div class="row" style="justify-content:space-between;margin-top:10px"><b id="stocks"></b><small>蓝 · 空车　橙 · 载货　红 · 不可达</small></div></div>

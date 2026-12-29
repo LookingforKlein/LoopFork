@@ -147,7 +147,7 @@ function mountFlow({el,plans,current,restore,three}){
    const next=focus<0||selected?null:run.trips.find(j=>j.car===focus&&j.begin>t)
    const job=selected?.j||next
    const route=job?job.path.slice(selected?.k||0):[]
-   el('tracking').textContent=run.error|| (focus<0?'选车查看路线，点平面货架查看库存。':next?'待命 · 下一趟 '+fmt(next.begin)+' 秒出发':job?'当前任务剩余路线':'任务结束，无后续路线')
+   el('tracking').textContent=run.error|| (focus<0?'选车查看路线，点货架查看库存。':next?'待命 · 下一趟 '+fmt(next.begin)+' 秒出发':job?'当前任务剩余路线':'任务结束，无后续路线')
    for(let i=0;i<fleet();i++){
      const v=frame.vehicles.find(v=>v.j.car===i)
      let label=t===run.ticks&&!run.error?'已归队':'入口外待命'

@@ -148,7 +148,7 @@ function launchPlanner(host){
      if(recalculate)flow.compute();else flow.update()
      return
    }
-   if(is3D){for(const b of el('tools').children)b.classList.remove('on');render(p,selection);note('拖动旋转 · 滚轮缩放 · 双击复位。返回平面编辑可移动设备。')}
+   if(is3D){for(const b of el('tools').children)b.classList.remove('on');render(p,selection);note('点货架查看属性，左键旋转，右键或 Shift 拖动平移，滚轮缩放，双击复位。')}
    else{paint();use(tool)}
  }
  function stats(p){
@@ -431,7 +431,10 @@ function launchPlanner(host){
  }
  function toggle(on){
    if(on&&!render){
-     try{render=makePlanner3D(el('space'))}catch{note('WebGL 不可用，仍可使用平面编辑。',true);return}
+     try{render=makePlanner3D(el('space'),el,flow.track,i=>{
+       if(running)flow.inspect(i)
+       else{select(i);refresh(false)}
+     })}catch{note('WebGL 不可用，仍可使用平面编辑。',true);return}
    }
    is3D=on;tool='';drag=null;pan=null
    if(on)el('fit').textContent='全景'

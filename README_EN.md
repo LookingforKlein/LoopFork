@@ -6,6 +6,14 @@
 
 Extract the archive and open LoopFork.html offline. On Windows, run desktop.py in PyCharm for an Edge or Chrome app window. The interface is in Chinese. Use 切换轻量模式 for the Canvas fallback.
 
+## v0.14 · Interactive warehouse cutaway
+
+Run plan A with six vehicles and open 三维预览. Seek to 238 seconds, click a vehicle number to show its remaining route or click a rack to inspect its slots. Drag to orbit, right-drag or Shift-drag to pan and scroll to zoom around the pointer. Use 俯视 for an overhead view and double-click to reset. Near walls hide automatically. 轻量 reduces geometric detail without changing the simulation.
+
+![3D warehouse replay](docs/warehouse-3d.png)
+
+The free planner uses schematic loads, painted floor shadows and instanced models. The separate dispatch lab retains its own renderer. The optional `python check_3d.py` test requires Playwright and Chromium and compares instanced triangle counts, not frame rates.
+
 ## v0.13 · Opening inventory and storage policies
 
 Select A, open 库存与货位, import [the opening inventory workbook](examples/inventory.xlsx), and apply the draft. Each row assigns one pallet to a rack, level and position (1-based). Use JSON to retain inventory. Cloning a plan preserves stock while copying a rack only copies its specification.
