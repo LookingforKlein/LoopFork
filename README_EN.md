@@ -6,7 +6,15 @@
 
 Extract the archive and open LoopFork.html offline. On Windows, run desktop.py in PyCharm for an Edge or Chrome app window. The interface is in Chinese. Use 切换轻量模式 for the Canvas fallback.
 
-![Warehouse replay](docs/preview.png)
+## v0.8 · Run AGVs directly on the metric plan
+
+Select B and click 运行仿真. Enable 平面显示可达路网 to display the reachable grid. Click 计算全部方案 to compare plans with the same fleet and width, then use 导出对比 CSV for summary data or 导出任务 CSV for all 60 trips. Switch between the plan and 3D while replaying.
+
+![Metric simulation](docs/flow.png)
+
+With three AGVs requiring 1.2 m of clearance, A and B both have 120 accessible slots. The extra five racks in B face 1 m gaps. B reaches 150 usable slots at 0.8 m. At 1.2 m the last delivery takes 1953.5 s in A and 1920.5 s in B, with total travel of 3220 m and 3340 m respectively.
+
+The first inbound and outbound gates anchor two breadth-first searches on a 0.25 m orthogonal grid. A square vehicle must reach a service point near the middle of a long rack face. The model assigns 30 pallets round-robin, stores then retrieves them in capacity-limited batches, and returns each vehicle to the inbound gate after each trip. Dispatch delays avoid conflicts between swept squares on reserved routes. Speed is 1 m/s, rack service takes 5 s and unloading 8 s. No turning radius, acceleration, lifts or physical safety certification are modeled. Run `node test_metric_flow.js` to check 60 scenarios and blocked layouts.
 
 ## v0.7 · Metric layout planner (default)
 

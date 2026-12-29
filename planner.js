@@ -15,6 +15,7 @@ function launchPlanner(host){
  const denser=clone(demo);denser.name='B · 增加中排'
  for(const x of [30,85,140,195,250])denser.items.push(shape('rack',x,90))
  let state={plans:[demo,denser],index:0},selected=0,tool='',drag=null,is3D=false
+ let running=false
  let past=[],future=[],render=null
  const current=()=>state.plans[state.index]
  const factor=()=>Number(el('unit').value)
@@ -61,7 +62,22 @@ function launchPlanner(host){
    const v=el(id).valueAsNumber*(raw?1:factor())
    return Math.abs(v-Math.round(v))<1e-7?Math.round(v):NaN
  }
- function refresh(){
+ const flow=mountFlow({el,plans:()=>state.plans,current,three:()=>is3D?render:null})
+ function layoutMode(on){
+   running=on;drag=null;tool='';selected=-1
+   el('wrap').classList.toggle('running',on)
+   el('simulate').classList.toggle('on',on)
+   el('simulate').textContent=on?'返回编辑':'运行仿真'
+   for(const id of ['flowLeft','flowRight','timeline','simTable'])el(id).hidden=!on
+   if(!on)flow.close()
+ }
+ el('simulate').onclick=()=>{
+   layoutMode(!running)
+   if(!running&&is3D)toggle(false)
+   else refresh()
+ }
+ host.stopFlow=flow.stop
+ function refresh(recalculate=true){
    const p=current(),o=p.items[selected],m=G.metrics(p)
    el('deletePlan').disabled=state.plans.length===1
    el('undo').disabled=!past.length;el('redo').disabled=!future.length
@@ -82,6 +98,12 @@ function launchPlanner(host){
      if(i===state.index)r.className='active'
      for(const val of stats(v))r.insertCell().textContent=val
    })
+   el('top').textContent=running?'平面回放':'平面编辑'
+   if(running){
+     if(!is3D)paint()
+     if(recalculate)flow.compute();else flow.update()
+     return
+   }
    if(is3D){for(const b of el('tools').children)b.classList.remove('on');render(p,selected);note('拖动旋转 · 滚轮缩放 · 双击复位。返回平面编辑可移动设备。')}
    else{paint();use(tool)}
  }
@@ -113,7 +135,7 @@ function launchPlanner(host){
      out+='<text transform="translate('+w/2+' '+d/2+') rotate('+(d>w?-90:0)+')" text-anchor="middle" dominant-baseline="central" fill="white" font-size="'+Math.min(s*.62,Math.min(w,d)*.52,Math.max(w,d)/3)+'">'+label+'</text></g>'
    })
    const pair=G.closestRows(p)
-   if(pair&&!drag){
+   if(pair&&!drag&&!running){
      const {start,end,center,vertical,gap}=pair
      const x=vertical?(start+end)/2:center,y=vertical?center:(start+end)/2
      const line=vertical?'M'+start+' '+y+'H'+end:'M'+x+' '+start+'V'+end
@@ -129,7 +151,7 @@ function launchPlanner(host){
  }
  function snap(o,x,y){return G.move(current(),o,x,y,+el('step').value,el('align').checked)}
  svg.onpointerdown=e=>{
-   if(e.button!==0)return
+   if(running||e.button!==0)return
    const {x,y}=xy(e),p=current()
    if(x<0||x>p.w||y<0||y>p.d)return
    if(tool){
@@ -227,15 +249,15 @@ function launchPlanner(host){
    is3D=on;tool='';drag=null
    svg.hidden=on;svg.style.display=on?'none':'block';el('space').hidden=!on
    el('top').classList.toggle('on',!on);el('orbit').classList.toggle('on',on)
-   refresh()
+   refresh(false)
  }
  el('top').onclick=()=>toggle(false);el('orbit').onclick=()=>toggle(true)
  window.addEventListener('keydown',e=>{
-   if(host.hidden||e.ctrlKey||e.metaKey||drag||['INPUT','SELECT'].includes(root.activeElement?.tagName))return
+   if(running||host.hidden||e.ctrlKey||e.metaKey||drag||['INPUT','SELECT'].includes(root.activeElement?.tagName))return
    if(e.key==='Escape')use('')
    if(selected>=0&&e.key==='Delete')el('remove').click()
    if(selected>=0&&e.key.toLowerCase()==='r')el('rotate').click()
  })
- new ResizeObserver(()=>{if(is3D&&!host.hidden)render(current(),selected)}).observe(el('surface'))
+ new ResizeObserver(()=>{if(is3D&&!host.hidden){if(running)flow.update();else render(current(),selected)}}).observe(el('surface'))
  refresh()
 }

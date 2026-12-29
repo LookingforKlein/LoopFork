@@ -39,7 +39,7 @@ aside:last-child .row{margin-top:6px}aside:last-child select{padding:6px}.bar{he
 header{flex-wrap:wrap}main[hidden],#planner[hidden]{display:none!important}
 @media(max-width:680px){header span{display:none}}
 </style>
-<header><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="#52ddbe" stroke-width="5" d="M16 26H7V6H25V19H14M12 14V25"/></svg><b>LoopFork</b><span>仓储仿真实验室</span><button id="planTab" class="on">自由规划</button><button id="simTab">库存仿真</button><small style="margin-left:auto;color:#9fbdcc">v0.7</small></header>
+<header><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="#52ddbe" stroke-width="5" d="M16 26H7V6H25V19H14M12 14V25"/></svg><b>LoopFork</b><span>仓储仿真实验室</span><button id="planTab" class="on">自由规划</button><button id="simTab">库存仿真</button><small style="margin-left:auto;color:#9fbdcc">v0.8</small></header>
 <div id="planner"></div><main hidden><nav><h1>仓储作业实验</h1><div><button id="edit">俯视编辑</button> <button id="preview" class="on">三维预览</button></div><div><button id="load">导入布局</button> <button id="save">导出布局</button><input type="file" accept=".json" id="file" hidden></div><div><button id="jobs">订单明细</button> <button id="csv">↓ 导出 CSV</button></div></nav>
 <article><aside class="tools"><h3>设备库</h3>
 <button data-tool="-1" class="on">↖　选择 / 移动</button>
@@ -947,16 +947,334 @@ const geometry=(()=>{
 })()
 if(typeof module!=='undefined')module.exports=geometry
 
+// Distances in decimetres. One tick = 0.25 s. A movement covers 0.25 m.
+const metricFlow=(()=>{
+ const step=2.5
+ function analyse(p,width=12){
+   const nx=Math.floor(p.w/step)+1,ny=Math.floor(p.d/step)+1,n=nx*ny
+   const half=width/2, block=new Uint8Array(n)
+   const x=i=>i%nx*step,y=i=>Math.floor(i/nx)*step
+   const racks=[]
+   p.items.forEach((o,id)=>{
+     if(o.type==='inlet'||o.type==='outlet')return
+     if(o.type==='rack')racks.push({id,o,stop:-1})
+     const left=Math.max(0,Math.floor((o.x-half)/step)+1)
+     const right=Math.min(nx,Math.ceil((o.x+o.w+half)/step))
+     for(let j=Math.max(0,Math.floor((o.y-half)/step)+1);j<ny&&j*step<o.y+o.d+half;j++)
+       block.fill(1,j*nx+left,j*nx+right)
+   })
+   for(let i=0;i<n;i++)if(x(i)<half||y(i)<half||x(i)>p.w-half||y(i)>p.d-half)block[i]=1
+   const base={nx,ny,width,x,y,racks,capacity:0,nominal:racks.reduce((s,r)=>s+2*r.o.levels,0)}
+   function gate(type){
+     const o=p.items.find(v=>v.type===type)
+     if(!o)return -1
+     const horizontal=(o.y===0||o.y+o.d===p.d)&&o.w>=width
+     const vertical=(o.x===0||o.x+o.w===p.w)&&o.d>=width
+     if(!horizontal&&!vertical)return -1
+     let best=-1,min=Infinity
+     for(let i=0;i<n;i++){
+       if(block[i])continue
+       const u=x(i)-o.x,v=y(i)-o.y
+       if(u<0||u>o.w||v<0||v>o.d)continue
+       if(!(horizontal&&u>=half&&u<=o.w-half)&&!(vertical&&v>=half&&v<=o.d-half))continue
+       const cost=(u-o.w/2)**2+(v-o.d/2)**2
+       if(cost<min){min=cost;best=i}
+     }
+     return best
+   }
+   const inlet=gate('inlet'),outlet=gate('outlet')
+   if(inlet<0||outlet<0)return {...base,error:'请检查首个入库口和出库口是否存在、足够宽且有可用网格点。'}
+   const queue=new Int32Array(n)
+   function bfs(source){
+     const parent=new Int32Array(n).fill(-1),dist=new Int32Array(n)
+     queue[0]=source;parent[source]=source
+     let head=0,tail=1
+     while(head<tail){
+       const i=queue[head++]
+       for(const v of [i+1,i-1,i+nx,i-nx]){
+         if(block[v]||parent[v]!==-1)continue
+         parent[v]=i;dist[v]=dist[i]+1;queue[tail++]=v
+       }
+     }
+     return {parent,dist}
+   }
+   const start=bfs(inlet)
+   if(start.parent[outlet]===-1)return {...base,error:'入库口与出库口不连通，请检查通道宽度或移动障碍物。'}
+   const end=bfs(outlet)
+   let capacity=0
+   for(const r of racks){
+     const {o}=r,vert=o.d>o.w
+     const long=vert?o.d:o.w, across=vert?o.x:o.y,depth=vert?o.w:o.d
+     const center=(vert?o.y:o.x)+long/2
+     let best=Infinity
+     // Only service the two long faces at a grid point near their centre.
+     for(const dir of [-1,1]){
+       const side=dir<0?Math.floor((across-half)/step):Math.ceil((across+depth+half)/step)
+       if(side<0||side>=(vert?nx:ny))continue
+       for(const a of [Math.floor(center/step),Math.ceil(center/step)]){
+         if(Math.abs(a*step-center)>long/2)continue
+         const i=vert?a*nx+side:side*nx+a
+         if(start.parent[i]<0)continue
+         const score=start.dist[i]+end.dist[i]
+         if(score<best){r.stop=i;best=score}
+       }
+     }
+     if(r.stop>=0)capacity+=2*o.levels
+   }
+   if(!capacity)return {...base,error:'没有可服务的货架，请在货架长边留出连续通道。'}
+   return {...base,inlet,outlet,start,end,capacity}
+ }
+ function trace(tree,i){
+   const list=[i]
+   while(tree.parent[i]!==i){i=tree.parent[i];list.push(i)}
+   return list
+ }
+ // Reserve an entire round trip before launch. Check swept squares for
+ // every quarter-second, including opposite-direction and crossing paths.
+ function schedule(map,count=3,total=30){
+   if(map.error)return {...map,trips:[],ticks:0,metres:0}
+   const {start,end,x,y,width,inlet,outlet}=map
+   const back=trace(start,outlet),available=Array(count).fill(0)
+   const racks=map.racks.filter(r=>r.stop>=0)
+   const slots=[]
+   for(let l=0;slots.length<Math.min(total,map.capacity);l++)
+     for(const r of racks)if(l<2*r.o.levels)slots.push({r,l})
+   const trips=[]
+   let ticks=0,metres=0,depart=0,shipped=0
+   function conflict(path,t){
+     for(let j=trips.length-1;j>=0;j--){
+       const a=trips[j]
+       if(a.finish<=t)continue
+       const until=Math.min(path.length-1,a.finish-t)
+       for(let u=0;u<until;u++){
+         const v=t+u-a.begin,b=path[u],c=path[u+1],d=a.path[v],e=a.path[v+1]
+         if(Math.max(x(b),x(c))+width<=Math.min(x(d),x(e))||
+           Math.max(x(d),x(e))+width<=Math.min(x(b),x(c))||
+           Math.max(y(b),y(c))+width<=Math.min(y(d),y(e))||
+           Math.max(y(d),y(e))+width<=Math.min(y(b),y(c)))continue
+         return true
+       }
+     }
+     return false
+   }
+   for(let offset=0;offset<total;offset+=map.capacity){
+     const wave=slots.slice(0,total-offset)
+     for(const incoming of [true,false]){
+       depart=ticks
+       wave.forEach(({r,l},j)=>{
+         const toGate=trace(start,r.stop),route=toGate.slice().reverse()
+         const transfer=route.length-1+20
+         for(let i=0;i<20;i++)route.push(r.stop)
+         const leg=incoming?toGate:trace(end,r.stop)
+         for(let k=1;k<leg.length;k++)route.push(leg[k])
+         const delivery=route.length-1+(incoming?0:32)
+         if(!incoming){
+           for(let i=0;i<32;i++)route.push(outlet)
+           for(let k=1;k<back.length;k++)route.push(back[k])
+         }
+         const car=available.indexOf(Math.min(...available))
+         let begin=Math.max(available[car],depart)
+         while(begin<ticks&&conflict(route,begin))begin++
+         const finish=begin+route.length-1
+         const distance=(route.length-1-20-(incoming?0:32))/4
+         trips.push({car,begin,finish,transfer:begin+transfer,delivery:begin+delivery,
+           path:route,incoming,rack:r.id,slot:l,pallet:offset+j+1,distance})
+         available[car]=finish;depart=begin+1;ticks=Math.max(ticks,finish)
+         if(!incoming)shipped=Math.max(shipped,begin+delivery)
+         metres+=distance
+       })
+     }
+   }
+   return {...map,trips,ticks,metres,shipped,total,count}
+ }
+ function at(run,t){
+   const vehicles=[],stock=new Set()
+   let receipts=0,dispatches=0
+   for(const j of run.trips){
+     const key=j.rack+'-'+j.slot
+     if(t>=j.begin&&j.incoming)receipts++
+     if(t>=j.transfer){if(j.incoming)stock.add(key);else stock.delete(key)}
+     if(!j.incoming&&t>=j.delivery)dispatches++
+     if(t<j.begin||t>=j.finish)continue
+     const k=Math.floor(t-j.begin),f=t-j.begin-k,path=j.path
+     const a=path[k],b=path[k+1]
+     const loaded=j.incoming?t<j.transfer:t>=j.transfer&&t<j.delivery
+     vehicles.push({j,loaded,k,x:run.x(a)*(1-f)+run.x(b)*f,y:run.y(a)*(1-f)+run.y(b)*f})
+   }
+   return {vehicles,stock,receipts,dispatches}
+ }
+ return {analyse,schedule,at}
+})()
+if(typeof module!=='undefined')module.exports=metricFlow
+
+// Mounted in the metric planner's shadow root.
+function mountFlow({el,plans,current,paint,refresh,note,selectView,three}){
+ let run=null,t=0,playing=false,last=0,request=0
+ const svg=el('floor')
+ const metrics=new Map()
+ const width=()=>+el('widthAGV').value
+ const fleet=()=>+el('fleetAGV').value
+ const rackLabel=id=>'R'+String(id+1).padStart(2,'0')
+ const fmt=tick=>+(tick/4).toFixed(2)
+ const key=p=>JSON.stringify([width(),fleet(),p])
+ function stop(){
+   playing=false;cancelAnimationFrame(request);el('go').textContent='▶ 播放'
+ }
+ function summary(r){
+   return r.error?[0,'—','—','—']:[r.capacity,r.metres,fmt(r.shipped),fmt(r.ticks)]
+ }
+ function compare(){
+   el('simRows').replaceChildren()
+   for(const p of plans()){
+     const row=el('simRows').insertRow()
+     if(p===current())row.className='active'
+     const vals=metrics.get(key(p))||['未计算','—','—','—']
+     for(const v of [p.name,geometry.metrics(p).slots,...vals])row.insertCell().textContent=v
+   }
+ }
+ function solve(p){
+   const result=metricFlow.schedule(metricFlow.analyse(p,width()),fleet())
+   metrics.set(key(p),summary(result))
+   if(metrics.size>100)metrics.delete(metrics.keys().next().value)
+   return result
+ }
+ function compute(){
+   stop();t=0
+   svg.querySelector('#metricNet')?.remove()
+   run=solve(current())
+   el('seek').max=run.ticks
+   for(const id of ['go','seek','restart','trips'])el(id).disabled=!!run.error
+   const dead=run.racks.filter(r=>r.stop<0)
+   el('reachable').textContent=run.capacity+' / '+run.nominal+' 位'
+   el('badRacks').textContent=run.error||(dead.length?'不可达 · '+dead.map(r=>rackLabel(r.id)).join('、'):'全部货架可达')
+   el('badRacks').style.color=run.error||dead.length?'#b04526':'#087d73'
+   el('finish').textContent=run.error?'—':fmt(run.ticks)+' 秒'
+   el('travel').textContent=run.error?'—':run.metres+' 米'
+   el('shipment').textContent=run.error?'—':fmt(run.shipped)+' 秒'
+   compare()
+   update()
+ }
+ function update(){
+   if(!run)return
+   const frame=metricFlow.at(run,t)
+   el('seek').value=t
+   el('timer').textContent=fmt(Math.floor(t))+' / '+fmt(run.ticks)+' s'
+   el('stocks').textContent='已收 '+frame.receipts+'　·　在架 '+frame.stock.size+'　·　在途 '+(frame.receipts-frame.stock.size-frame.dispatches)+'　·　发运 '+frame.dispatches
+   const lines=[]
+   for(let i=0;i<fleet();i++){
+     const v=frame.vehicles.find(v=>v.j.car===i)
+     let label=t===run.ticks&&!run.error?'已归队':'入口外待命'
+     if(v){
+       const j=v.j
+       const phase=t<j.transfer-20?(j.incoming?'入库搬运':'前往拣选'):t<j.transfer?(j.incoming?'上架':'拣选'):j.incoming||t>=j.delivery?'空车返回':t>=j.delivery-32?'卸货':'出库搬运'
+       label=phase+' · '+rackLabel(j.rack)+' / 托 '+j.pallet
+     }
+     lines.push('<p><b>0'+(i+1)+'</b>　'+label+'</p>')
+   }
+   el('carList').innerHTML=lines.join('')
+   const render=three()
+   if(render)render(current(),-1,{run,frame})
+   else overlay(frame)
+ }
+ // Draw reachable components once per map, outside the animated layer.
+ function roadLayer(){
+   svg.querySelector('#metricNet')?.remove()
+   if(!el('net').checked||!run?.start||three())return
+   const {nx,ny,start}=run
+   const ok=i=>start.parent[i]>=0
+   const lines=[]
+   for(const [a,b,stride,offset] of [[nx,ny,1,nx],[ny,nx,nx,1]]){
+     for(let j=0;j<b;j++){
+       let first=-1
+       for(let i=0;i<=a;i++){
+         const node=j*offset+i*stride
+         if(i<a&&ok(node)){if(first<0)first=node;continue}
+         if(first>=0&&node-stride>first){
+           const end=node-stride
+           lines.push('M'+run.x(first)+' '+run.y(first)+'L'+run.x(end)+' '+run.y(end))
+         }
+         first=-1
+       }
+     }
+   }
+   const net=document.createElementNS('http://www.w3.org/2000/svg','path')
+   net.id='metricNet';net.setAttribute('d',lines.join(''))
+   net.setAttribute('stroke','#29a896');net.setAttribute('opacity','.38')
+   net.setAttribute('stroke-width','.32');net.setAttribute('fill','none')
+   svg.insertBefore(net,svg.querySelector('#motion'))
+ }
+ el('net').onchange=roadLayer
+ function overlay(frame){
+   if(el('net').checked&&!svg.querySelector('#metricNet'))roadLayer()
+
+   let out=''
+   const dead=run.racks.filter(r=>r.stop<0)
+   for(const {o} of dead)out+='<rect x="'+o.x+'" y="'+o.y+'" width="'+o.w+'" height="'+o.d+'" fill="#c23726" fill-opacity=".46" stroke="#9b2c21" stroke-width=".9"/>'
+   for(const r of run.racks)if(r.stop>=0)out+='<circle cx="'+run.x(r.stop)+'" cy="'+run.y(r.stop)+'" r="1.5" fill="#008778"/>'
+   for(const v of frame.vehicles){
+     const {j}=v
+     let end=t<j.transfer?j.transfer:t<j.delivery?j.delivery:j.finish
+     const path=j.path.slice(v.k,end-j.begin+1).map(i=>run.x(i)+','+run.y(i)).join(' ')
+     out+='<polyline points="'+path+'" stroke="'+(v.loaded?'#d58815':'#147eda')+'" stroke-width="1.35" stroke-linejoin="round" opacity=".85" fill="none"/>'
+   }
+   for(const v of frame.vehicles){
+     const r=width()/2
+     out+='<g transform="translate('+v.x+' '+v.y+')"><rect x="'+(-r)+'" y="'+(-r)+'" width="'+width()+'" height="'+width()+'" rx="1.5" fill="'+(v.loaded?'#b85b0a':'#1667b2')+'" stroke="white" stroke-width=".65"/><text fill="white" text-anchor="middle" dominant-baseline="central" font-size="'+r+'" font-weight="bold">0'+(v.j.car+1)+'</text></g>'
+   }
+   let layer=svg.querySelector('#motion')
+   if(!layer){
+     layer=document.createElementNS('http://www.w3.org/2000/svg','g')
+     layer.id='motion';layer.style.pointerEvents='none';svg.append(layer)
+   }
+   layer.innerHTML=out
+ }
+ function tick(now){
+   if(!playing)return
+   if(now-last>=32){
+     t=Math.min(run.ticks,t+Math.min(now-last,150)*.004*Number(el('pace').value))
+     last=now;update()
+     if(t===run.ticks){stop();return}
+   }
+   request=requestAnimationFrame(tick)
+ }
+ el('go').onclick=()=>{
+   if(playing){stop();return}
+   if(t>=run.ticks)t=0
+   playing=true;last=performance.now();el('go').textContent='Ⅱ 暂停'
+   request=requestAnimationFrame(tick)
+ }
+ el('seek').oninput=()=>{stop();t=+el('seek').value;update()}
+ el('restart').onclick=()=>{stop();t=0;update()}
+ el('widthAGV').onchange=el('fleetAGV').onchange=compute
+ el('allPlans').onclick=()=>{
+   stop()
+   for(const p of plans())if(!metrics.has(key(p)))solve(p)
+   compare()
+ }
+ el('trips').onclick=()=>{
+   const rows=['任务,托盘号,作业,车辆,货架,层,位置,发车秒,货架交接秒,交付秒,回站秒,里程米,净宽米,车数']
+   run.trips.forEach((j,i)=>rows.push([i+1,j.pallet,j.incoming?'入库':'出库',j.car+1,rackLabel(j.rack),1+Math.floor(j.slot/2),j.slot%2?'右':'左',fmt(j.begin),fmt(j.transfer),fmt(j.incoming?j.transfer:j.delivery),fmt(j.finish),j.distance,width()/10,fleet()].join(',')))
+   downloadCsv('LoopFork-metric-trips.csv',rows)
+ }
+ el('simCSV').onclick=()=>{
+   el('allPlans').click()
+   const rows=['方案,车数,净宽米,名义货位,可达货位,总里程米,末托发运秒,全车回站秒']
+   for(const p of plans())rows.push(['"'+p.name.replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"',fleet(),width()/10,geometry.metrics(p).slots,...metrics.get(key(p))].join(','))
+   downloadCsv('LoopFork-metric-comparison.csv',rows)
+ }
+ return {compute,stop,update,close(){stop();run=null}}
+}
+
 function makePlanner3D(canvas){
  const T=THREE,scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,30000)
  const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
  scene.add(new T.HemisphereLight(0xffffff,0xb4c3dc,1.9))
  const sun=new T.DirectionalLight(0xfff6eb,2)
  sun.position.set(6,14,9);scene.add(sun)
- let base,p,last,angle=-.48,tilt=.64,zoom=1
+ let flowMode=null,cargo=[],vehicles=[],base,p,last,angle=-.48,tilt=.64,zoom=1
  const geo=new T.BoxGeometry(),mat=new T.MeshLambertMaterial(),tmp=new T.Object3D()
  function build(plan,selected){
-   const boxes=[]
+   const boxes=[];cargo=[]
    function box(x,y,z,w,d,h,color){boxes.push([x-p.w/2,z,y-p.d/2,w,h,d,color])}
    box(p.w/2,p.d/2,-1,p.w,p.d,2,0xc8d6e0)
    for(let x=10;x<p.w;x+=10)box(x,p.d/2,.01,.16,p.d,.02,0xb2c1cb)
@@ -966,12 +1284,16 @@ function makePlanner3D(canvas){
      if(i===selected)box(X,Y,.05,w+2,d+2,.08,0x00b89b)
      if(type==='rack'){
        const v=d>w,a=v?d:w,b=v?w:d
+       const blocked=flowMode?.racks.some(r=>r.id===i&&r.stop<0)
        const part=(u,z,l,du,dz,dl,c)=>box(X+(v?z:u),Y+(v?u:z),l,v?dz:du,v?du:dz,dl,c)
        for(const u of [-1,1])for(const z of [-1,1])part(u*a*.478,z*b*.45,h/2,.042*a,.09*b,h,0x294961)
        const gap=h/levels
        for(let j=0;j<levels;j++){
-         part(0,0,gap*(j+.09),a,b,gap*.12,0xf39936)
-         for(const u of [-1,1])part(a*.22*u,0,gap*(j+.48),a*.4,b*.82,gap*.62,(i+j)%3?0xdfb57f:0x7fb0cb)
+         part(0,0,gap*(j+.09),a,b,gap*.12,blocked?0xd32c27:0xf39936)
+         for(const u of [-1,1]){
+           if(flowMode)cargo.push({key:i+'-'+(j*2+(u>0?1:0)),index:boxes.length})
+           part(a*.22*u,0,gap*(j+.48),a*.4,b*.82,gap*.62,(i+j)%3?0xdfb57f:0x7fb0cb)
+         }
        }
      }else if(geometry.isGate(o)){
        const c=type==='inlet'?0x008d7a:0xe37431
@@ -986,12 +1308,13 @@ function makePlanner3D(canvas){
      tmp.position.set(x,y,z);tmp.scale.set(w,h,d);tmp.updateMatrix()
      base.setMatrixAt(i,tmp.matrix);base.setColorAt(i,new T.Color(c))
    })
+   for(const o of cargo){o.matrix=new T.Matrix4();base.getMatrixAt(o.index,o.matrix)}
    scene.add(base)
  }
  function draw(){
    const w=canvas.clientWidth,h=canvas.clientHeight
    if(!w||!h||!p)return
-   renderer.setSize(w,h,false)
+   if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false)
    const a=Math.cos(angle),b=Math.sin(angle),c=Math.sin(tilt),d=Math.cos(tilt)
    const high=Math.max(1,...p.items.map(o=>o.h))
    const scale=zoom*.88*Math.min(w/(Math.abs(a)*p.w+Math.abs(b)*p.d),h/((Math.abs(b)*p.w+Math.abs(a)*p.d)*c+(high+2)*d))
@@ -1003,12 +1326,37 @@ function makePlanner3D(canvas){
  canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){angle+=e.movementX*.008;tilt=Math.max(.18,Math.min(1.52,tilt+e.movementY*.008));draw()}}
  canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.5,Math.min(5,zoom*Math.exp(-e.deltaY*.001)));draw()}
  canvas.ondblclick=()=>{zoom=1;angle=-.48;tilt=.64;draw()}
- return (plan,selected)=>{if(p!==plan||last!==selected){p=plan;last=selected;build(p,selected)}draw()}
+ const hidden=new T.Matrix4().makeScale(0,0,0)
+ return (plan,selected,play=null)=>{
+   const next=play?.run||null
+   if(p!==plan||last!==selected||flowMode!==next){p=plan;last=selected;flowMode=next;build(p,selected)}
+   for(const group of vehicles)group.visible=false
+   if(play){
+     for(const o of cargo){
+       const visible=play.frame.stock.has(o.key)
+       if(visible!==o.visible){base.setMatrixAt(o.index,visible?o.matrix:hidden);base.instanceMatrix.needsUpdate=true;o.visible=visible}
+     }
+     for(const v of play.frame.vehicles){
+       const id=v.j.car
+       if(!vehicles[id]){
+         const group=vehicles[id]=new T.Group()
+         scene.add(group)
+         for(const color of [0x1b77d6,0xffaa32])group.add(new T.Mesh(geo,new T.MeshLambertMaterial({color})))
+       }
+       const group=vehicles[id],size=play.run.width*.83
+       group.visible=true;group.position.set(v.x-plan.w/2,0,v.y-plan.d/2)
+       const [body,load]=group.children
+       body.position.y=2;body.scale.set(size,4,size)
+       load.visible=v.loaded;load.position.y=6.5;load.scale.set(size*.85,5,size*.85)
+     }
+   }
+   draw()
+ }
 }
 
 function launchPlanner(host){
  const root=host.attachShadow({mode:'open'})
- root.innerHTML="<style>\n*{box-sizing:border-box} :host{display:block;color:#20374b;font:14px Arial,\"Microsoft YaHei\",sans-serif}\nbutton,select,input{font:inherit;color:inherit;background:white;border:1px solid #d3dfe7;border-radius:7px;padding:8px;min-width:0}\nbutton,select{cursor:pointer}button:hover{border-color:#0c8c7e;background:#f0faf8}button:disabled{opacity:.45;cursor:default}\n.on,.on:hover,.primary,.primary:hover{background:#087d73;color:white;border-color:#087d73}\n.row,nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap}nav{justify-content:space-between;margin:14px 0}\n.wrap{max-width:1800px;margin:auto;padding:0 2%}h2,h3,p{margin:0}h2{font-size:21px}h3{font-size:15px;margin-bottom:12px}p,small{font-size:12px;color:#627589;line-height:1.75}\narticle{display:grid;grid-template-columns:185px minmax(0,1fr) 256px;gap:12px}\n.panel{background:white;border:1px solid #d9e2eb;border-radius:13px;overflow:hidden}\naside{padding:16px}.wide{width:100%}hr{border:0;border-top:1px solid #e1e8ef;margin:15px 0}\n#tools button{display:flex;align-items:center;width:100%;gap:10px;margin-top:7px;text-align:left}\n#tools i{width:22px;height:17px;border-radius:3px;flex:none;box-shadow:inset 0 0 0 1px #0001}\n#tools .on i{border:1px solid white}\n#stats{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 0;background:white}\n#stats div{padding-left:14px;border-right:1px solid #e1e8ef}#stats div:last-child{border:0}#stats b{display:block;font-size:21px;line-height:1.5}\nsection{display:flex;flex-direction:column}\n#surface{position:relative;flex:1;min-height:410px;background:#eaf0f5;overflow:hidden}\nsvg,canvas{width:100%;height:100%;display:block;position:absolute;inset:0;touch-action:none;user-select:none}\nsvg{cursor:crosshair}canvas{cursor:grab} [hidden]{display:none!important}\n#message{padding:10px 14px;min-height:42px;font-size:13px;color:#176c63;line-height:1.6}\n#message.warn{color:#a33622;background:#fff3ed}\n.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}\nlabel{font-size:12px;color:#627589}label input{display:block;width:100%;margin-top:4px;font-size:14px;color:#13293b}\nlabel input[type=checkbox]{display:inline;width:auto;accent-color:#087d73}\n#ops button{flex:1}#remove{color:#b34035}#compare{margin:12px 0;padding:14px 16px;overflow:auto}\ntable{width:100%;border-collapse:collapse;text-align:right;font-size:13px;white-space:nowrap}\ntd,th{padding:8px 12px;border-top:1px solid #e2e8ef}th{font-size:12px;color:#647688}td:first-child,th:first-child{text-align:left}\n.active{color:#087d73;background:#eff9f7;font-weight:bold}#planList{max-width:170px}#hint{padding-bottom:20px}\n@media(max-width:1050px){article{grid-template-columns:150px minmax(0,1fr) 210px}aside{padding:10px}#stats b{font-size:17px}}\n@media(max-width:820px){article{grid-template-columns:1fr}#tools{display:flex;gap:4px;flex-wrap:wrap}#tools button{width:auto}#surface{min-height:320px}#stats div{padding-left:6px}#stats small{font-size:10px}#stats b{font-size:15px}}\n</style>\n<div class=\"wrap\">\n<nav><div class=\"row\"><h2>仓库规划</h2><select id=\"planList\" aria-label=\"切换方案\"></select><button id=\"newPlan\">新建</button><button id=\"clonePlan\">复制方案</button><button id=\"deletePlan\">移除</button></div>\n<div class=\"row\"><button id=\"top\" class=\"on\">平面编辑</button><button id=\"orbit\">三维预览</button></div>\n<div class=\"row\"><button id=\"load\">导入方案</button><input type=\"file\" id=\"upload\" accept=\".json\" hidden><button class=\"primary\" id=\"save\">导出全部方案</button></div></nav>\n<article>\n<aside class=\"panel\"><h3>设备库</h3><div id=\"tools\"></div><hr>\n<h3>绘图设置</h3>\n<div class=\"row\"><label>单位</label><select id=\"unit\" aria-label=\"单位\"><option value=\"10\">米 m</option><option value=\"0.1\">厘米 cm</option></select></div>\n<div class=\"row\" style=\"margin:8px 0\"><label>网格</label><select id=\"step\" aria-label=\"吸附间距\"><option value=\"1\">0.1 m</option><option value=\"5\" selected>0.5 m</option><option value=\"10\">1 m</option></select></div>\n<label><input type=\"checkbox\" id=\"align\" checked> 边缘自动对齐</label><hr>\n<div class=\"row\"><button id=\"undo\">↶ 撤销</button><button id=\"redo\">↷ 重做</button></div>\n<p style=\"margin-top:10px\">拖动设备调整位置。按 R 旋转，Delete 删除，Esc 退出放置。</p></aside>\n<section class=\"panel\"><div id=\"stats\"></div><div id=\"surface\"><svg id=\"floor\" xmlns=\"http://www.w3.org/2000/svg\"></svg><canvas id=\"space\" hidden></canvas></div><div id=\"message\" role=\"status\"></div></section>\n<aside class=\"panel\"><h3>仓库属性</h3><label>方案名称<input id=\"name\" maxlength=\"36\"></label>\n<div class=\"fields\" style=\"margin-top:8px\"><label>长度<input id=\"w\" type=\"number\"></label><label>宽度<input id=\"d\" type=\"number\"></label><label>净高<input id=\"h\" type=\"number\"></label><button id=\"size\" style=\"align-self:end\">应用尺寸</button></div><hr>\n<h3 id=\"title\">设备属性</h3><p id=\"empty\">选中设备后，可修改其坐标和尺寸。</p>\n<div id=\"props\"><div class=\"fields\" id=\"inputs\"></div><button id=\"apply\" class=\"primary wide\">应用属性</button>\n<div class=\"row\" id=\"ops\" style=\"margin-top:9px\"><button id=\"rotate\">旋转</button><button id=\"copy\">复制</button><button id=\"remove\">删除</button></div></div></aside>\n</article>\n<div id=\"compare\" class=\"panel\"><div class=\"row\" style=\"justify-content:space-between;margin-bottom:9px\"><h3 style=\"margin:0\">方案对比</h3><button id=\"report\">导出对比 CSV</button></div>\n<table><thead><tr><th>方案</th><th>面积 m²</th><th>设备占地 m²</th><th>占地率</th><th>体积占比</th><th>货架数</th><th>名义货位</th><th>最窄排间距 m</th><th>入 / 出库口</th></tr></thead><tbody id=\"rows\"></tbody></table></div>\n<p id=\"hint\">按设备外包尺寸计算占地与体积，出入库口不计入。每层按两个货位估算。排间距只比较长边相对且投影重叠的平行货架，不扣除其他障碍物。自由布局只做几何规划，库存仿真仍使用独立的 8 × 5 网格。离开前请导出方案文件。</p>\n</div>\n"
+ root.innerHTML="<style>\n*{box-sizing:border-box} :host{display:block;color:#20374b;font:14px Arial,\"Microsoft YaHei\",sans-serif}\nbutton,select,input{font:inherit;color:inherit;background:white;border:1px solid #d3dfe7;border-radius:7px;padding:8px;min-width:0}\nbutton,select{cursor:pointer}button:hover{border-color:#0c8c7e;background:#f0faf8}button:disabled{opacity:.45;cursor:default}\n.on,.on:hover,.primary,.primary:hover{background:#087d73;color:white;border-color:#087d73}\n.row,nav{display:flex;align-items:center;gap:7px;flex-wrap:wrap}nav{justify-content:space-between;margin:14px 0}\n.wrap{max-width:1800px;margin:auto;padding:0 2%}h2,h3,p{margin:0}h2{font-size:21px}h3{font-size:15px;margin-bottom:12px}p,small{font-size:12px;color:#627589;line-height:1.75}\narticle{display:grid;grid-template-columns:185px minmax(0,1fr) 256px;gap:12px}\n.panel{background:white;border:1px solid #d9e2eb;border-radius:13px;overflow:hidden}\naside{padding:16px}.wide{width:100%}hr{border:0;border-top:1px solid #e1e8ef;margin:15px 0}\n#tools button{display:flex;align-items:center;width:100%;gap:10px;margin-top:7px;text-align:left}\n#tools i{width:22px;height:17px;border-radius:3px;flex:none;box-shadow:inset 0 0 0 1px #0001}\n#tools .on i{border:1px solid white}\n#stats{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 0;background:white}\n#stats div{padding-left:14px;border-right:1px solid #e1e8ef}#stats div:last-child{border:0}#stats b{display:block;font-size:21px;line-height:1.5}\nsection{display:flex;flex-direction:column}\n#surface{position:relative;flex:1;min-height:410px;background:#eaf0f5;overflow:hidden}\nsvg,canvas{width:100%;height:100%;display:block;position:absolute;inset:0;touch-action:none;user-select:none}\nsvg{cursor:crosshair}canvas{cursor:grab} [hidden]{display:none!important}\n#message{padding:10px 14px;min-height:42px;font-size:13px;color:#176c63;line-height:1.6}\n#message.warn{color:#a33622;background:#fff3ed}\n.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:10px}\nlabel{font-size:12px;color:#627589}label input{display:block;width:100%;margin-top:4px;font-size:14px;color:#13293b}\nlabel input[type=checkbox]{display:inline;width:auto;accent-color:#087d73}\n#ops button{flex:1}#remove{color:#b34035}#compare{margin:12px 0;padding:14px 16px;overflow:auto}\ntable{width:100%;border-collapse:collapse;text-align:right;font-size:13px;white-space:nowrap}\ntd,th{padding:8px 12px;border-top:1px solid #e2e8ef}th{font-size:12px;color:#647688}td:first-child,th:first-child{text-align:left}\n.active{color:#087d73;background:#eff9f7;font-weight:bold}#planList{max-width:170px}#hint{padding-bottom:20px}\n@media(max-width:1050px){article{grid-template-columns:150px minmax(0,1fr) 210px}aside{padding:10px}#stats b{font-size:17px}}\n@media(max-width:820px){article{grid-template-columns:1fr}#tools{display:flex;gap:4px;flex-wrap:wrap}#tools button{width:auto}#surface{min-height:320px}#stats div{padding-left:6px}#stats small{font-size:10px}#stats b{font-size:15px}}\n#flowRight strong{display:block;font-size:20px;margin:4px 0 10px;color:#087d73}\n#flowLeft select{margin:4px 0 12px}#timeline{padding:12px 15px}#seek{flex:1;min-width:65px;accent-color:#087d73}\n#simTable{margin:12px 0;padding:14px 16px;overflow:auto}#simTable p{margin-top:10px}\n#badRacks{max-height:68px;overflow:auto}#carList p{margin:4px 0}#carList b{color:#087d73}\n.running #left,.running #right,.running #compare,.running #message,.running #newPlan,.running #deletePlan,.running #clonePlan{display:none}\n.running #floor{cursor:default;pointer-events:none}\n#simulate{border-color:#087d73;color:#087d73;font-weight:bold}#simulate.on{color:white}\n</style>\n<div id=\"wrap\" class=\"wrap\">\n<nav><div class=\"row\"><h2>仓库规划</h2><select id=\"planList\" aria-label=\"切换方案\"></select><button id=\"newPlan\">新建</button><button id=\"clonePlan\">复制方案</button><button id=\"deletePlan\">移除</button></div>\n<div class=\"row\"><button id=\"top\" class=\"on\">平面编辑</button><button id=\"orbit\">三维预览</button><button id=\"simulate\">运行仿真</button></div>\n<div class=\"row\"><button id=\"load\">导入方案</button><input type=\"file\" id=\"upload\" accept=\".json\" hidden><button class=\"primary\" id=\"save\">导出全部方案</button></div></nav>\n<article><aside class=\"panel\" id=\"flowLeft\" hidden><h3>仿真参数</h3>\n<label>车辆所需净宽<select id=\"widthAGV\" class=\"wide\"><option value=\"8\">0.8 米</option><option value=\"10\">1.0 米</option><option value=\"12\" selected>1.2 米</option><option value=\"16\">1.6 米</option></select></label>\n<label>AGV 数量<select id=\"fleetAGV\" class=\"wide\"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option></select></label>\n<label><input type=\"checkbox\" id=\"net\"> 平面显示可达路网</label><hr><h3>作业批次</h3><p>30 托入库，随后按原货位拣选出库。库容不足时分批执行。</p><hr>\n<p>行驶速度　1 m/s<br>货架交接　5 秒<br>出库卸货　8 秒<br>网格间距　0.25 m</p>\n<hr><button id=\"trips\" class=\"wide\">导出任务 CSV</button>\n</aside>\n\n<aside class=\"panel\" id=\"left\"><h3>设备库</h3><div id=\"tools\"></div><hr>\n<h3>绘图设置</h3>\n<div class=\"row\"><label>单位</label><select id=\"unit\" aria-label=\"单位\"><option value=\"10\">米 m</option><option value=\"0.1\">厘米 cm</option></select></div>\n<div class=\"row\" style=\"margin:8px 0\"><label>网格</label><select id=\"step\" aria-label=\"吸附间距\"><option value=\"1\">0.1 m</option><option value=\"5\" selected>0.5 m</option><option value=\"10\">1 m</option></select></div>\n<label><input type=\"checkbox\" id=\"align\" checked> 边缘自动对齐</label><hr>\n<div class=\"row\"><button id=\"undo\">↶ 撤销</button><button id=\"redo\">↷ 重做</button></div>\n<p style=\"margin-top:10px\">拖动设备调整位置。按 R 旋转，Delete 删除，Esc 退出放置。</p></aside>\n<section class=\"panel\"><div id=\"stats\"></div><div id=\"surface\"><svg id=\"floor\" xmlns=\"http://www.w3.org/2000/svg\"></svg><canvas id=\"space\" hidden></canvas></div><div id=\"message\" role=\"status\"></div><div id=\"timeline\" hidden><div class=\"row\"><button class=\"primary\" id=\"go\">▶ 播放</button><button id=\"restart\">复位</button>\n<input type=\"range\" min=\"0\" step=\"1\" id=\"seek\" aria-label=\"自由布局仿真进度\">\n<span id=\"timer\"></span><select id=\"pace\" aria-label=\"回放倍速\"><option value=\"1\">1×</option><option value=\"8\">8×</option><option value=\"32\" selected>32×</option><option value=\"128\">128×</option></select></div>\n<div class=\"row\" style=\"justify-content:space-between;margin-top:10px\"><b id=\"stocks\"></b><small>蓝 · 空车　橙 · 载货　红 · 不可达</small></div></div>\n</section>\n<aside class=\"panel\" id=\"right\"><h3>仓库属性</h3><label>方案名称<input id=\"name\" maxlength=\"36\"></label>\n<div class=\"fields\" style=\"margin-top:8px\"><label>长度<input id=\"w\" type=\"number\"></label><label>宽度<input id=\"d\" type=\"number\"></label><label>净高<input id=\"h\" type=\"number\"></label><button id=\"size\" style=\"align-self:end\">应用尺寸</button></div><hr>\n<h3 id=\"title\">设备属性</h3><p id=\"empty\">选中设备后，可修改其坐标和尺寸。</p>\n<div id=\"props\"><div class=\"fields\" id=\"inputs\"></div><button id=\"apply\" class=\"primary wide\">应用属性</button>\n<div class=\"row\" id=\"ops\" style=\"margin-top:9px\"><button id=\"rotate\">旋转</button><button id=\"copy\">复制</button><button id=\"remove\">删除</button></div></div></aside>\n<aside class=\"panel\" id=\"flowRight\" hidden><h3>作业结果</h3>\n<small>可达 / 名义货位</small><strong id=\"reachable\"></strong><p id=\"badRacks\"></p><hr>\n<small>末托发运</small><strong id=\"shipment\"></strong>\n<small>全部车辆回站</small><strong id=\"finish\"></strong>\n<small>总行驶里程</small><strong id=\"travel\"></strong>\n<hr><h3>车辆状态</h3><div id=\"carList\"></div></aside>\n</article><div id=\"simTable\" class=\"panel\" hidden><div class=\"row\" style=\"justify-content:space-between;margin-bottom:9px\"><h3 style=\"margin:0\">同参数方案对比</h3><div><button id=\"allPlans\">计算全部方案</button> <button id=\"simCSV\">导出对比 CSV</button></div></div>\n<table><thead><tr><th>方案</th><th>名义货位</th><th>可达货位</th><th>里程 m</th><th>末托发运 s</th><th>全车回站 s</th></tr></thead><tbody id=\"simRows\"></tbody></table>\n<p>使用各方案的首个入库口和首个出库口。AGV 从入库口发车，冲突时推迟发车。平面图绿点为交接点。可达性仅按网格、方形净宽与货架长边判定。</p></div>\n\n<div id=\"compare\" class=\"panel\"><div class=\"row\" style=\"justify-content:space-between;margin-bottom:9px\"><h3 style=\"margin:0\">方案对比</h3><button id=\"report\">导出对比 CSV</button></div>\n<table><thead><tr><th>方案</th><th>面积 m²</th><th>设备占地 m²</th><th>占地率</th><th>体积占比</th><th>货架数</th><th>名义货位</th><th>最窄排间距 m</th><th>入 / 出库口</th></tr></thead><tbody id=\"rows\"></tbody></table></div>\n<p id=\"hint\">按设备外包尺寸计算占地与体积，出入库口不计入。每层按两个货位估算。排间距只比较长边相对且投影重叠的平行货架，不扣除其他障碍物。点击“运行仿真”验证当前布局。顶部“库存仿真”保留原 8 × 5 网格实验。离开前请导出方案文件。</p>\n</div>\n"
  const el=id=>root.getElementById(id), svg=el('floor'), G=geometry
  const clone=v=>JSON.parse(JSON.stringify(v))
  const palette={rack:'#385875',pillar:'#8895a1',pallet:'#d8a05d',inlet:'#06897d',outlet:'#ca642b'}
@@ -1023,6 +1371,7 @@ function launchPlanner(host){
  const denser=clone(demo);denser.name='B · 增加中排'
  for(const x of [30,85,140,195,250])denser.items.push(shape('rack',x,90))
  let state={plans:[demo,denser],index:0},selected=0,tool='',drag=null,is3D=false
+ let running=false
  let past=[],future=[],render=null
  const current=()=>state.plans[state.index]
  const factor=()=>Number(el('unit').value)
@@ -1069,7 +1418,22 @@ function launchPlanner(host){
    const v=el(id).valueAsNumber*(raw?1:factor())
    return Math.abs(v-Math.round(v))<1e-7?Math.round(v):NaN
  }
- function refresh(){
+ const flow=mountFlow({el,plans:()=>state.plans,current,three:()=>is3D?render:null})
+ function layoutMode(on){
+   running=on;drag=null;tool='';selected=-1
+   el('wrap').classList.toggle('running',on)
+   el('simulate').classList.toggle('on',on)
+   el('simulate').textContent=on?'返回编辑':'运行仿真'
+   for(const id of ['flowLeft','flowRight','timeline','simTable'])el(id).hidden=!on
+   if(!on)flow.close()
+ }
+ el('simulate').onclick=()=>{
+   layoutMode(!running)
+   if(!running&&is3D)toggle(false)
+   else refresh()
+ }
+ host.stopFlow=flow.stop
+ function refresh(recalculate=true){
    const p=current(),o=p.items[selected],m=G.metrics(p)
    el('deletePlan').disabled=state.plans.length===1
    el('undo').disabled=!past.length;el('redo').disabled=!future.length
@@ -1090,6 +1454,12 @@ function launchPlanner(host){
      if(i===state.index)r.className='active'
      for(const val of stats(v))r.insertCell().textContent=val
    })
+   el('top').textContent=running?'平面回放':'平面编辑'
+   if(running){
+     if(!is3D)paint()
+     if(recalculate)flow.compute();else flow.update()
+     return
+   }
    if(is3D){for(const b of el('tools').children)b.classList.remove('on');render(p,selected);note('拖动旋转 · 滚轮缩放 · 双击复位。返回平面编辑可移动设备。')}
    else{paint();use(tool)}
  }
@@ -1121,7 +1491,7 @@ function launchPlanner(host){
      out+='<text transform="translate('+w/2+' '+d/2+') rotate('+(d>w?-90:0)+')" text-anchor="middle" dominant-baseline="central" fill="white" font-size="'+Math.min(s*.62,Math.min(w,d)*.52,Math.max(w,d)/3)+'">'+label+'</text></g>'
    })
    const pair=G.closestRows(p)
-   if(pair&&!drag){
+   if(pair&&!drag&&!running){
      const {start,end,center,vertical,gap}=pair
      const x=vertical?(start+end)/2:center,y=vertical?center:(start+end)/2
      const line=vertical?'M'+start+' '+y+'H'+end:'M'+x+' '+start+'V'+end
@@ -1137,7 +1507,7 @@ function launchPlanner(host){
  }
  function snap(o,x,y){return G.move(current(),o,x,y,+el('step').value,el('align').checked)}
  svg.onpointerdown=e=>{
-   if(e.button!==0)return
+   if(running||e.button!==0)return
    const {x,y}=xy(e),p=current()
    if(x<0||x>p.w||y<0||y>p.d)return
    if(tool){
@@ -1235,16 +1605,16 @@ function launchPlanner(host){
    is3D=on;tool='';drag=null
    svg.hidden=on;svg.style.display=on?'none':'block';el('space').hidden=!on
    el('top').classList.toggle('on',!on);el('orbit').classList.toggle('on',on)
-   refresh()
+   refresh(false)
  }
  el('top').onclick=()=>toggle(false);el('orbit').onclick=()=>toggle(true)
  window.addEventListener('keydown',e=>{
-   if(host.hidden||e.ctrlKey||e.metaKey||drag||['INPUT','SELECT'].includes(root.activeElement?.tagName))return
+   if(running||host.hidden||e.ctrlKey||e.metaKey||drag||['INPUT','SELECT'].includes(root.activeElement?.tagName))return
    if(e.key==='Escape')use('')
    if(selected>=0&&e.key==='Delete')el('remove').click()
    if(selected>=0&&e.key.toLowerCase()==='r')el('rotate').click()
  })
- new ResizeObserver(()=>{if(is3D&&!host.hidden)render(current(),selected)}).observe(el('surface'))
+ new ResizeObserver(()=>{if(is3D&&!host.hidden){if(running)flow.update();else render(current(),selected)}}).observe(el('surface'))
  refresh()
 }
 
@@ -1252,6 +1622,7 @@ launchPlanner($('planner'))
 const simView=document.querySelector('main')
 function showView(sim){
  pause()
+ if(sim)$('planner').stopFlow()
  simView.hidden=!sim;$('planner').hidden=sim
  $('simTab').classList.toggle('on',sim);$('planTab').classList.toggle('on',!sim)
  if(sim){if(!run)setup();else{lastTick=-1;draw()}}
