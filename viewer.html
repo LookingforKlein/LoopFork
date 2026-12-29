@@ -1,0 +1,153 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LoopFork · 仓储仿真实验室</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#182d41;font:14px Arial,"Microsoft Yahei",sans-serif}
+header,nav,.row,.controls{display:flex;align-items:center;gap:12px}header{padding:16px 4%;background:#13293b;color:white}header b{font-size:22px;letter-spacing:-1px}header span{color:#bed0df;border-left:1px solid #456074;padding-left:14px}
+main{max-width:1480px;padding:0 4%;margin:auto}nav{justify-content:space-between;margin:24px 0 16px}h1{font-size:24px;margin:0}small,p{color:#637789;line-height:1.7}section,aside{border:1px solid #dce3ea;background:white;border-radius:14px;overflow:hidden}article{display:grid;grid-template-columns:1fr 315px;gap:16px}section{display:flex;flex-direction:column}aside{padding:20px}h3{margin:0 0 15px}button,select{background:white;color:inherit;border:1px solid #d6dfe7;padding:8px 11px;border-radius:7px;cursor:pointer;font:inherit}button:hover{border-color:#079387}.on,#play{background:#087e75;color:white;border-color:transparent}
+.scene{position:relative;background:radial-gradient(ellipse,#fff,#e6edf3);flex:1;min-height:400px}canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:grab}.float{position:absolute;top:14px;left:16px;right:16px;justify-content:space-between;pointer-events:none}.float button{pointer-events:auto}.legend{position:absolute;bottom:12px;width:100%;text-align:center;font-size:12px;pointer-events:none}i{display:inline-block;width:9px;height:9px;border-radius:3px;margin:0 6px 0 14px}
+.controls{padding:14px;flex-wrap:wrap}input{flex:1;min-width:60px;accent-color:#087e75}#time{font:13px monospace}.grid{display:grid;grid-template-columns:repeat(3,1fr);padding:18px 0;border-bottom:1px solid #ddd}.grid div{padding:0 10%}.grid div+div{border-left:1px solid #ddd}.grid b{display:block;font-size:23px;margin-top:5px;font-variant-numeric:tabular-nums}
+#fleet{display:flex;gap:5px;margin:9px 0 16px}#fleet button{flex:1;padding:8px 0;min-width:0}.split{justify-content:space-between}hr{border:none;border-top:1px solid #e2e8ee;margin:18px 0}.bar{display:grid;grid-template-columns:40px 1fr 52px;gap:8px;align-items:center;height:31px;font-size:13px;text-align:right}.bar div{background:#c6d6e2;height:10px;border-radius:3px}p{font-size:13px;margin-bottom:0}footer{margin:15px 0 25px;color:#627789;font-size:13px;line-height:1.8}
+@media(max-width:900px){article{grid-template-columns:1fr}.scene{min-height:46vw;height:380px}h1{font-size:19px}.grid b{font-size:18px}.grid small{font-size:10px}.controls{gap:5px;padding:10px}header span{font-size:12px}nav small{display:none}}
+
+
+@media(min-width:901px) and (max-height:875px){header{padding:10px 4%}nav{margin:12px 0}aside{padding:14px}hr{margin:11px 0}.bar{height:27px}.scene{min-height:320px}.grid{padding:10px 0}.controls{padding:9px}h3{margin-bottom:8px}}
+article{grid-template-columns:170px minmax(0,1fr) 282px;gap:12px}main{padding:0 2%;max-width:1800px}header{padding:12px 2%}aside{padding:16px}.tools button{width:100%;margin-bottom:6px;text-align:left}.tools p{font-size:12px}button:disabled{opacity:.45;cursor:default}
+#plan{position:absolute;inset:0;z-index:3;padding:20px;text-align:center;background:#eef3f7}
+#floor{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(5,1fr);width:min(100%,64vh);aspect-ratio:2;margin:16px auto;background:#d7e3eb;border:14px solid #496072;gap:2px;touch-action:none;user-select:none}
+.unit{border:0;border-radius:2px;padding:0;min-width:0;font:bold clamp(13px,2vw,26px) Arial;color:#fff}.k1{background:#526e88;border-block:3px solid #f5a44f}.k2{background:#c48944}.k3{background:#334455}.k4{background:#3aa79c}.unit:hover,.focused{outline:3px solid #16cfba;outline-offset:-3px}
+@media(max-width:1100px){article{grid-template-columns:145px minmax(0,1fr) 255px}aside{padding:10px}.float small{display:none}.controls{gap:4px}.tools button{padding:8px 5px}}
+@media(max-width:900px){article{grid-template-columns:1fr}.tools button{width:auto}.tools h3,.tools hr{display:none}.tools p{margin:3px}.scene{min-height:390px}nav{flex-wrap:wrap}#floor{max-width:475px}}
+</style>
+<header><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="#52ddbe" stroke-width="5" d="M16 26H7V6H25V19H14M12 14V25"/></svg><b>LoopFork</b><span>仓储仿真实验室</span><small style="margin-left:auto;color:#9fbdcc">v0.3</small></header>
+<main><nav><h1>01　环线仓库</h1><div><button id="edit">俯视编辑</button> <button id="preview" class="on">三维预览</button></div><div><button id="load">导入布局</button> <button id="save">导出布局</button><input type="file" accept=".json" id="file" hidden></div><button id="csv">↓ 导出 CSV</button></nav>
+<article><aside class="tools"><h3>设备库</h3>
+<button data-tool="-1" class="on">↖　选择 / 移动</button>
+<button data-tool="1">▥　三层货架</button>
+<button data-tool="2">▦　货物托盘</button>
+<button data-tool="3">▪　承重立柱</button>
+<button data-tool="4">↔　规划通道</button>
+<button data-tool="0">×　橡皮擦</button>
+<hr><h3>布局管理</h3><button id="undo">↶　撤销修改</button><button id="sample">恢复示例</button><button id="clear">清空内区</button>
+<hr><small id="stats"></small><p id="inspect"></p><p>通道仅供规划，回放仍沿外圈运行。离开前请导出布局。</p></aside><section>
+<div class="grid"><div><small>已完成订单</small><b id="qty"></b></div><div><small>累计受阻（车秒）</small><b id="wait"></b></div><div><small>卸货口利用率</small><b id="util"></b></div></div>
+<div class="scene"><canvas></canvas><canvas id="gl" style="pointer-events:none"></canvas><div class="row float"><small>拖动旋转 · 滚轮缩放</small><div><button id="mode">切换轻量模式</button> <button id="home">复位视角</button></div></div><div id="plan" hidden><b>布局编辑　·　8 × 5</b><p id="note"></p><div id="floor"></div><small>每格 2 × 1.6 m　·　深色外圈为固定 AGV 道路</small></div><div class="legend"><i style="background:#3095e3"></i>空车<i style="background:#f6ab28"></i>载货<i style="background:#00a688"></i>装卸<i style="background:#e45855"></i>受阻</div></div>
+<div class="controls"><button id="play">▶ 播放</button><button id="reset">↺</button><input aria-label="回放进度" type="range" min="0" value="0"><span id="time"></span><select id="speed"><option>1×</option><option selected>8×</option><option>32×</option><option>64×</option></select></div>
+</section><aside><h3>实验设置</h3><small>AGV 数量（辆）</small><div id="fleet"></div>
+<div class="row split">单次卸货时间<select id="drop"><option value="8">8 秒</option><option value="4">4 秒</option></select></div>
+<hr><h3>整批完工时间</h3><small>同一订单序列 · 越短越好</small><div id="bars"></div><p id="tip"></p>
+<hr><small>观察任务</small><p>对比 8 辆和 12 辆车的受阻时间。再把卸货时间减半，增加车辆还有用吗？</p></aside></article>
+<footer>固定批次 60 单 · 种子 42　 |　56 米单向环线，车速 1 米/秒，4 个取货点，每次装货 5 秒，共用 1 个卸货口。车辆在卸货口依次领单。<br>画面回放 Python 预计算结果。受阻只统计有任务车辆因前方格被占而等待的时间。货架为示意，未模拟库存。</footer></main>
+<script>
+/*ENGINE*/
+/*SCENE*/
+const data=/*DATA*/, $=id=>document.getElementById(id), canvas=document.querySelector('canvas'),c=canvas.getContext('2d'),slider=document.querySelector('input[type=range]')
+let selected=4,run,t=0,playing=false,angle=-.42,tilt=.57,zoom=1
+function pause(){playing=false;$('play').textContent='▶ 播放'}
+/*EDITOR*/
+let render3D, full=false
+try {render3D=warehouse($('gl'));full=true} catch(e){console.warn(e)}
+function updateMode(){
+ $('gl').hidden=!full
+ $('mode').textContent=full?'切换轻量模式':render3D?'切换 3D':'轻量模式'
+ $('mode').disabled=!render3D
+ draw()
+}
+$('mode').onclick=()=>{full=!full;updateMode()}
+$('gl').addEventListener('webglcontextlost',()=>{render3D=null;full=false;updateMode()})
+updateMode()
+function setup(){
+ pause();t=0
+ const all=data[$('drop').value];run=all[selected];slider.max=run.seconds
+ partial=[0];for(let [done,w,cars] of run.frames)partial.push(cars.some(v=>v[1]===3)?(partial.at(-1)+1)%Number($("drop").value):0)
+ $('fleet').innerHTML=all.map((r,i)=>'<button class="'+(i===selected?'on':'')+'" onclick="selected='+i+';setup()">'+r.count+'</button>').join('')
+ $('bars').innerHTML=all.map(r=>'<div class="bar">'+r.count+' 辆<div style="width:'+100*r.seconds/all[0].seconds+'%;'+(r===run?'background:#079387':'')+'"></div>'+r.seconds+' s</div>').join('')
+ let best=Math.min(...all.map(r=>r.seconds))
+ $('tip').textContent='本组最快用时 '+best+' 秒，达到该成绩最少用 '+all.find(r=>r.seconds===best).count+' 辆车。当前方案全程受阻 '+run.wait+' 车秒。'
+ draw()
+}
+let W,H,S,A,B,C,D
+function project(x,y,z){x-=9;y-=5;return [W/2+S*(x*A-y*B),H*.53+S*((x*B+y*A)*C-z*D)]}
+function poly(points,color){c.beginPath();for(let p of points)c.lineTo(...project(...p));c.closePath();c.fillStyle=color;c.fill()}
+function rect(x,y,z,w,h,color){poly([[x-w/2,y-h/2,z],[x+w/2,y-h/2,z],[x+w/2,y+h/2,z],[x-w/2,y+h/2,z]],color)}
+function box(x,y,z,w,h,l,colors){
+ let a=x+Math.sign(B)*w/2,b=y+Math.sign(A)*h/2
+ poly([[a,y-h/2,z],[a,y+h/2,z],[a,y+h/2,z+l],[a,y-h/2,z+l]],colors[1])
+ poly([[x-w/2,b,z],[x+w/2,b,z],[x+w/2,b,z+l],[x-w/2,b,z+l]],colors[2])
+ rect(x,y,z+l,w,h,colors[0])
+}
+const steel=['#66839a','#243e54','#39526a'],tan=['#ffe0ab','#b87942','#da9f62'],blue=['#aed3e8','#4882aa','#649ec2']
+function draw(){
+ if(!run)return
+ W=canvas.clientWidth;H=canvas.clientHeight;let d=1
+ if(!full){canvas.width=W;canvas.height=H}
+ A=Math.cos(angle);B=Math.sin(angle);C=Math.sin(tilt);D=Math.cos(tilt)
+ S=zoom*Math.min(W/(23*Math.abs(A)+16*Math.abs(B)+1), (H-62)/((23*Math.abs(B)+16*Math.abs(A))*C+3*D))
+ let k=Math.floor(t),[done,blocked,cars]=run.frames[k],next=run.frames[Math.min(k+1,run.seconds)][2]
+ $('qty').textContent=done+' / 60';$('wait').textContent=blocked
+ $('util').textContent=k?((done*Number($('drop').value)+partial[k])/k*100).toFixed(1)+'%':'—'
+ slider.value=k;$('time').textContent=k+' / '+run.seconds+' s'
+ if(full){render3D(cars,next,t-k,W,H,S,A,B,C,D);return}
+ rect(9,5.25,-.4,22.4,14.5,'#c3cfdb')
+ box(9,5,-.36,22,14,.36,['#d9e2e9','#8096aa','#a2b4c5'])
+ for(let x=-2;x<=20;x++)rect(x,5,0,.025,14,'#c4d0db')
+ for(let y=-2;y<=12;y++)rect(9,y,0,22,.025,'#c4d0db')
+ for(let [x,y] of data.road){rect(x,y,0,1.04,1.04,'#536779');rect(x,y,0,.14,.14,'white')}
+ for(let n of [0,...data.picks]){
+ let [x,y]=data.road[n];rect(x,y,0,1.1,1.1,n?'#0c9485':'#f09837')
+ }
+ let objects=[]
+ function add(x,y,f){objects.push([x*B+y*A,f])}
+ for(let {x,y,kind} of structures()){
+ if(kind===2){add(x,y,()=>box(x,y,0,1.5,1.12,.75,tan));continue}
+ if(kind===3){add(x,y,()=>box(x,y,0,.52,.52,2.56,steel));continue}
+ if(kind===4){rect(x,y,0,1.96,1.56,'#6fc7bb');continue}
+ rect(x+.12,y+.15,0,1.96,1.42,'#b4c3cd')
+ add(x,y,()=>{
+ for(let z of [.1,.91,1.72]){
+ box(x,y,z,1.93,1.24,.11,steel)
+ if((x+Math.round(y)*3+Math.round(z*10))%7===0)continue
+ for(let j of (B>0?[-1,1]:[1,-1])){
+ let a=x+j*.45
+ box(a,y,z+.11,.81,1.03,.56,(x+j+Math.round(z*10))%4?tan:blue)
+ rect(a,y,z+.68,.1,1.03,'#fff2cd')
+ }}
+ for(let j of [-1,1])for(let m of [-1,1])if(j*B>0||m*A>0)box(x+j*.92,y+m*.57,0,.09,.09,1.89,steel)
+ })
+ }
+ cars.forEach(([pos,state],i)=>{
+ let [x,y]=data.road[pos],[u,v]=data.road[next[i][0]]
+ x+=(u-x)*(t-k);y+=(v-y)*(t-k)
+ let color=['#3095e3','#f6ab28','#00a688','#00a688','#e45855','#e45855'][state]
+ add(x,y,()=>{
+ box(x,y,0,.86,.86,.18,steel);box(x,y,.18,.86,.86,.26,[color,color,color])
+ if(state%2)box(x,y,.44,.57,.57,.45,tan)
+ else rect(x,y,.45,.37,.37,'#fff')
+ })
+ })
+ objects.sort((a,b)=>a[0]-b[0]).forEach(o=>o[1]())
+ for(let n of [0,...data.picks]){
+ let [x,y]=data.road[n],[a,b]=project(x,y+(n?1.14:-1.14),0)
+ c.fillStyle=n?'#08645f':'#924206';c.font='bold 12px sans-serif';c.textAlign='center';c.fillText(n?'P'+(1+data.picks.indexOf(n)):'卸货口',a,b+4)
+ }
+}
+let partial
+$('play').onclick=()=>{if(playing)return pause();if(t>=run.seconds)t=0;playing=true;$('play').textContent='Ⅱ 暂停'}
+$('reset').onclick=setup;$('drop').onchange=setup
+slider.oninput=()=>{t=+slider.value;draw()}
+$('home').onclick=()=>{angle=-.42;tilt=.57;zoom=1;draw()}
+canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){angle+=e.movementX*.009;tilt=Math.max(.3,Math.min(1.54,tilt+e.movementY*.008));draw()}}
+canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(3,Math.max(.7,zoom*Math.exp(-e.deltaY*.001)));draw()}
+$('csv').onclick=()=>{
+ let rows=['卸货秒数,车辆数,完工秒数,累计受阻车秒,卸货口利用率']
+ for(let d of [8,4])for(let r of data[d])rows.push([d,r.count,r.seconds,r.wait,60*d/r.seconds].join(','))
+ let a=document.createElement('a');a.download='LoopFork.csv';a.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.join('\n')]));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+let last=performance.now()
+function tick(now){
+ if(now-last<(full?33:49)){requestAnimationFrame(tick);return}
+ if(playing){t=Math.min(run.seconds,t+Math.min(.15,(now-last)/1000)*parseInt($('speed').value));if(t>=run.seconds)pause();draw()}
+ last=now;requestAnimationFrame(tick)
+}
+setup();window.onresize=draw;requestAnimationFrame(tick)
+</script></html>
