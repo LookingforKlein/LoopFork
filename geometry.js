@@ -1,6 +1,6 @@
 // Geometry uses integer decimetres. Touching edges are allowed.
 const geometry=(()=>{
-  const names={rack:'货架',pillar:'立柱',pallet:'托盘',inlet:'入库口',outlet:'出库口'}
+  const names={rack:'货架',pillar:'立柱',pallet:'占位托盘',inlet:'入库口',outlet:'出库口'}
   const types=Object.keys(names)
   const isGate=o=>['inlet','outlet'].includes(o.type)
   function overlap(a,b){

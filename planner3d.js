@@ -50,20 +50,49 @@ function makePlanner3D(canvas){
    if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false)
    const a=Math.cos(angle),b=Math.sin(angle),c=Math.sin(tilt),d=Math.cos(tilt)
    const high=Math.max(1,...p.items.map(o=>o.h))
-   const scale=zoom*.88*Math.min(w/(Math.abs(a)*p.w+Math.abs(b)*p.d),h/((Math.abs(b)*p.w+Math.abs(a)*p.d)*c+(high+2)*d))
+   // Fit the initial orientation only. Orbit keeps a constant pixels/metre ratio.
+   const scale=zoom*.88*Math.min(w/(.887*p.w+.462*p.d),h/((.462*p.w+.887*p.d)*.598+(high+2)*.803))
    cam.left=-w/(2*scale);cam.right=-cam.left;cam.top=h/(2*scale);cam.bottom=-cam.top
    cam.position.set(9000*b*d,9000*c+high/2,9000*a*d);cam.lookAt(0,high/2,0);cam.updateProjectionMatrix()
    renderer.render(scene,cam)
  }
- canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
- canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){angle+=e.movementX*.008;tilt=Math.max(.18,Math.min(1.52,tilt+e.movementY*.008));draw()}}
- canvas.onwheel=e=>{e.preventDefault();zoom=Math.max(.5,Math.min(5,zoom*Math.exp(-e.deltaY*.001)));draw()}
- canvas.ondblclick=()=>{zoom=1;angle=-.48;tilt=.64;draw()}
+ let origin
+ canvas.onpointerdown=e=>{
+   origin={x:e.clientX,y:e.clientY,angle,tilt};canvas.setPointerCapture(e.pointerId)
+ }
+ canvas.onpointermove=e=>{
+   if(!canvas.hasPointerCapture(e.pointerId))return
+   angle=origin.angle-(e.clientX-origin.x)*.006
+   tilt=Math.max(.22,Math.min(1.54,origin.tilt+(e.clientY-origin.y)*.006))
+   draw()
+ }
+ function magnify(factor){
+   if(!factor){zoom=1;angle=-.48;tilt=.64}
+   else zoom=Math.max(.2,Math.min(10,zoom*factor))
+   draw()
+ }
+ canvas.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.001))}
+ canvas.ondblclick=()=>magnify(0)
+ const line=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:0x742cbe,depthTest:false}))
+ line.renderOrder=10;scene.add(line)
  const hidden=new T.Matrix4().makeScale(0,0,0)
- return (plan,selected,play=null)=>{
+ function render(plan,selected,play=null){
+   if(p&&(p.w!==plan.w||p.d!==plan.d))zoom=1
    const next=play?.run||null
    if(p!==plan||last!==selected||flowMode!==next){p=plan;last=selected;flowMode=next;build(p,selected)}
    for(const group of vehicles)group.visible=false
+   line.visible=!!play?.route.length
+   if(line.visible){
+     const {run,route}=play
+     let points=line.geometry.getAttribute('position')
+     if(!points||points.count<route.length){
+       line.geometry.dispose();line.geometry=new T.BufferGeometry()
+       points=new T.BufferAttribute(new Float32Array(3*route.length),3)
+       line.geometry.setAttribute('position',points)
+     }
+     route.forEach((node,i)=>points.setXYZ(i,run.x(node)-plan.w/2,1,run.y(node)-plan.d/2))
+     points.needsUpdate=true;line.geometry.setDrawRange(0,route.length);line.frustumCulled=false
+   }
    if(play){
      for(const o of cargo){
        const visible=play.frame.stock.has(o.key)
@@ -79,10 +108,13 @@ function makePlanner3D(canvas){
        const group=vehicles[id],size=play.run.width*.83
        group.visible=true;group.position.set(v.x-plan.w/2,0,v.y-plan.d/2)
        const [body,load]=group.children
+       body.material.color.setHex(id===play.focus?0x742cbe:0x1b77d6)
        body.position.y=2;body.scale.set(size,4,size)
        load.visible=v.loaded;load.position.y=6.5;load.scale.set(size*.85,5,size*.85)
      }
    }
    draw()
  }
+ render.zoom=magnify
+ return render
 }

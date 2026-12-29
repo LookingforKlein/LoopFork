@@ -18,6 +18,14 @@ for(const job of result.trips){
  assert.ok(job.begin>=job.order.release*4)
  assert.equal(job.order.id,job.pallet===1?'A':'B')
 }
+// A reused slot must show the right SKU, even when scrubbing backwards.
+for(const job of result.trips.slice().reverse()){
+ const key=job.rack+'-'+job.slot
+ const before=flow.at(result,job.transfer-1).slots.get(key)
+ const after=flow.at(result,job.transfer).slots.get(key)
+ assert.equal((job.incoming?after:before).order.sku,job.order.sku)
+ assert.equal(job.incoming?before:after,undefined)
+}
 assert.equal(flow.at(result,result.ticks).dispatches,3)
 assert.equal(flow.at(result,result.ticks).stock.size,0)
 console.log('Arrival times, multi-pallet orders, validation and split waves passed')

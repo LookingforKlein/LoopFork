@@ -6,6 +6,14 @@
 
 Extract the archive and open LoopFork.html offline. On Windows, run desktop.py in PyCharm for an Edge or Chrome app window. The interface is in Chinese. Use 切换轻量模式 for the Canvas fallback.
 
+## v0.11 · Follow an order in your layout
+
+Use 重命名 to rename a plan. Zoom with the wheel, drag empty space to pan, and use 全景 to reset. Click 运行仿真 in the header, then 播放. Pick an AGV to trace its remaining route or preview its next trip. Open 在架库存 and scrub the timeline to inspect or export the order and SKU at each occupied slot. Floor pallets are fixed obstacles. Transported loads come from the batch or Excel orders.
+
+Compare A and B at 1.2 m and 1.0 m clearance with 计算全部方案. Check whether the 30 extra slots are reachable.
+
+![Route and on-rack inventory](docs/workbench.png)
+
 ## v0.10 · Order import and experiment history
 
 Use 自由规划 → 运行仿真 → Excel 订单. Select [orders.xlsx](examples/orders.xlsx), preview the batch and click 应用并重算. Use the first sheet with four columns in order: 订单号 (unique order ID), SKU, 托数 (positive pallet count), 到达秒 (integer release time, 0–86400 s). Use text IDs. Only plain values in unencrypted XLSX files up to 5 MB, 4 MB per parsed XML part and 300 pallets per batch are supported. Use a recent Edge or Chrome browser.
@@ -44,7 +52,7 @@ Switch between A and B to compare two 32 × 20 m layouts with 7 m clear height. 
 
 Click a tool then click the plan to place equipment. Press Esc to exit placement, R to rotate, or Delete to remove. The origin is the upper left. Enter dimensions in metres or centimetres at 10 cm resolution. Gates snap to the perimeter. Overlaps and out-of-bounds edits are rejected. In 3D, drag to orbit, scroll to zoom and double-click to reset.
 
-Export all plans as JSON before closing. Import replaces the set and can be undone. Export the comparison as CSV. Run `node test_geometry.js` for geometry checks. The free layout is independent of the 8 × 5 simulation grid. Click 库存仿真 in the header for the experiments below.
+Export all plans as JSON before closing. Import replaces the set and can be undone. Export the comparison as CSV. Run `node test_geometry.js` for geometry checks. The free layout is independent of the 8 × 5 simulation grid. Click 网格教学示例 in the header for the experiments below.
 
 ## v0.6 · Inventory operations
 

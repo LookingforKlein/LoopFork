@@ -38,16 +38,37 @@ aside:last-child .row{margin-top:6px}aside:last-child select{padding:6px}.bar{he
 #planTab,#simTab{border:0;color:#d6e2ea;background:#243f54}#planTab.on,#simTab.on{color:white;background:#087d73}
 header{flex-wrap:wrap}main[hidden],#planner[hidden]{display:none!important}
 @media(max-width:680px){header span{display:none}}
+html{scrollbar-gutter:stable}
+header{padding:5px 2%;gap:10px}
+header b{font-size:19px;line-height:1.15}
+header b small{display:block;color:#afc9d8;letter-spacing:1px;font-size:11px;font-weight:400}
+header button{padding:7px 12px}
+#simulate{background:#57e1c4;color:#0a3440;font-weight:bold;border:0}
+#guide{background:transparent;color:white;border:1px solid #526d7c}
+#guideDialog{max-width:min(92vw,510px);color:#20374b;border:none;border-radius:14px;padding:24px;line-height:1.7}
+#guideDialog::backdrop{background:#10253775}
+#guideDialog li{margin-bottom:9px}
+@media(min-width:901px){main article{grid-template-rows:clamp(660px,calc(100vh - 146px),940px)}main article>*{min-height:0;overflow:auto}}
 </style>
-<header><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="#52ddbe" stroke-width="5" d="M16 26H7V6H25V19H14M12 14V25"/></svg><b>LoopFork</b><span>仓储仿真实验室</span><button id="planTab" class="on">自由规划</button><button id="simTab">库存仿真</button><small style="margin-left:auto;color:#9fbdcc">v0.10</small></header>
-<div id="planner"></div><main hidden><nav><h1>仓储作业实验</h1><div><button id="edit">俯视编辑</button> <button id="preview" class="on">三维预览</button></div><div><button id="load">导入布局</button> <button id="save">导出布局</button><input type="file" accept=".json" id="file" hidden></div><div><button id="jobs">订单明细</button> <button id="csv">↓ 导出 CSV</button></div></nav>
+<header><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="#52ddbe" stroke-width="5" d="M16 26H7V6H25V19H14M12 14V25"/></svg><b>LoopFork<small>仓储仿真实验室</small></b>
+<button id="planTab" class="on">自由规划</button><button id="simTab" title="独立的 8 × 5 教学布局">网格教学示例</button>
+<button id="guide" style="margin-left:auto">上手指南</button>
+<button id="simulate">运行仿真</button><small style="color:#adcad9">v0.11</small></header>
+<dialog id="guideDialog"><h2>第一次试试加一排货架</h2>
+<ol><li>进入「自由规划」，选 A。也可以新建方案，放一个货架、一个入库口和一个出库口，货架长边留出通道。</li>
+<li>点右上角「运行仿真」，再点「播放」。默认有 30 托货物。AGV 是自动搬运车，橙色表示载货，蓝色表示空车。</li>
+<li>拖动进度条，在右侧「在架库存」查看货物放在哪一层。选一辆车，观察它的剩余路线。</li>
+<li>点下方「计算全部方案」，看 B 多了多少货位、车实际能到多少。试把车辆净宽从 1.2 米改为 1 米，再算一次。</li></ol>
+<p>滚轮缩放，平面拖空白处移动，三维拖动旋转。离开前请导出全部方案。网格教学示例有独立的地图和订单。</p>
+<form method="dialog"><button class="on">知道了</button></form></dialog>
+<div id="planner"></div><main hidden><nav><h1>网格教学 · 独立布局</h1><div><button id="edit">俯视编辑</button> <button id="preview" class="on">三维预览</button></div><div><button id="load">导入布局</button> <button id="save">导出布局</button><input type="file" accept=".json" id="file" hidden></div><div><button id="jobs">订单明细</button> <button id="csv">↓ 导出 CSV</button></div></nav>
 <article><aside class="tools"><h3>设备库</h3>
 <button data-tool="-1" class="on">↖　选择 / 移动</button>
 <button data-tool="1">▥　三层货架</button>
 <button data-tool="2">▦　货物托盘</button>
 <button data-tool="3">▪　承重立柱</button>
 <button data-tool="4">↓　规划通道</button>
-<button data-tool="0">×　橡皮擦</button>
+<button data-tool="0">×　删除设备</button>
 <hr><h3>布局管理</h3><button id="undo">↶　撤销修改</button><button id="sample">恢复示例</button><button id="accessible">全可达布局</button><button id="clear">清空内区</button>
 <hr><small id="stats"></small><p id="inspect"></p><p>通道向下或向右通行，从顶边进入，底边驶出。离开前请导出布局。</p></aside><section>
 <div class="grid"><div><small id="workTitle">已完成订单</small><b id="qty"></b></div><div><small>累计受阻（车秒）</small><b id="wait"></b></div><div><small id="utilTitle">卸货口利用率</small><b id="util"></b></div></div>
@@ -149,7 +170,7 @@ function draw(){
  W=canvas.clientWidth;H=canvas.clientHeight;let d=1
  if(!full){canvas.width=W;canvas.height=H}
  A=Math.cos(angle);B=Math.sin(angle);C=Math.sin(tilt);D=Math.cos(tilt)
- S=zoom*Math.min(W/(23*Math.abs(A)+16*Math.abs(B)+1), (H-62)/((23*Math.abs(B)+16*Math.abs(A))*C+3*D))
+ S=zoom*Math.min(W/29,(H-62)/22)
  let k=Math.floor(t),[done,blocked,cars]=run.frames[k],next=run.frames[Math.min(k+1,run.seconds)][2]
  $('qty').textContent=done+' / 60';$('wait').textContent=blocked
  $('util').textContent=k?(partial[k]/k*100).toFixed(1)+'%':'—'
@@ -208,7 +229,7 @@ $('reset').onclick=setup;$('drop').onchange=setup
 slider.oninput=()=>{t=+slider.value;draw()}
 $('home').onclick=()=>{angle=-.42;tilt=.57;zoom=1;draw()}
 canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
-canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){angle+=e.movementX*.009;tilt=Math.max(.3,Math.min(1.54,tilt+e.movementY*.008));draw()}}
+canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){angle-=e.movementX*.006;tilt=Math.max(.3,Math.min(1.54,tilt+e.movementY*.006));draw()}}
 canvas.onwheel=e=>{e.preventDefault();zoom=Math.min(3,Math.max(.7,zoom*Math.exp(-e.deltaY*.001)));draw()}
 function downloadCsv(name,rows){
  const a=document.createElement('a')
@@ -240,12 +261,13 @@ function tick(now){
  last=now;requestAnimationFrame(tick)
 }
 /*PLANNER*/
+$('guide').onclick=()=>$('guideDialog').showModal()
 launchPlanner($('planner'))
 const simView=document.querySelector('main')
 function showView(sim){
  pause()
  if(sim)$('planner').stopFlow()
- simView.hidden=!sim;$('planner').hidden=sim
+ $('simulate').hidden=sim;simView.hidden=!sim;$('planner').hidden=sim
  $('simTab').classList.toggle('on',sim);$('planTab').classList.toggle('on',!sim)
  if(sim){if(!run)setup();else{lastTick=-1;draw()}}
 }

@@ -142,12 +142,15 @@ const metricFlow=(()=>{
    return {...map,trips,ticks,metres,shipped,total,count}
  }
  function at(run,t){
-   const vehicles=[],stock=new Set()
+   const vehicles=[],stock=new Set(),slots=new Map()
    let receipts=0,dispatches=0
    for(const j of run.trips){
      const key=j.rack+'-'+j.slot
      if(t>=j.begin&&j.incoming)receipts++
-     if(t>=j.transfer){if(j.incoming)stock.add(key);else stock.delete(key)}
+     if(t>=j.transfer){
+       if(j.incoming){stock.add(key);slots.set(key,j)}
+       else{stock.delete(key);slots.delete(key)}
+     }
      if(!j.incoming&&t>=j.delivery)dispatches++
      if(t<j.begin||t>=j.finish)continue
      const k=Math.floor(t-j.begin),f=t-j.begin-k,path=j.path
@@ -155,7 +158,7 @@ const metricFlow=(()=>{
      const loaded=j.incoming?t<j.transfer:t>=j.transfer&&t<j.delivery
      vehicles.push({j,loaded,k,x:run.x(a)*(1-f)+run.x(b)*f,y:run.y(a)*(1-f)+run.y(b)*f})
    }
-   return {vehicles,stock,receipts,dispatches}
+   return {vehicles,stock,slots,receipts,dispatches}
  }
  return {analyse,schedule,at}
 })()
