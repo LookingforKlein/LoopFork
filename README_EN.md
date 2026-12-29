@@ -6,6 +6,12 @@
 
 Extract the archive and open LoopFork.html offline. On Windows, run desktop.py in PyCharm for an Edge or Chrome app window. The interface is in Chinese. Use 切换轻量模式 for the Canvas fallback.
 
+## v0.13 · Opening inventory and storage policies
+
+Select A, open 库存与货位, import [the opening inventory workbook](examples/inventory.xlsx), and apply the draft. Each row assigns one pallet to a rack, level and position (1-based). Use JSON to retain inventory. Cloning a plan preserves stock while copying a rack only copies its specification.
+
+Opening stock stays reserved. The batch cycles through reachable empty slots using round-robin, shortest inbound distance or seeded random allocation. Click a rack in the floor replay for live occupancy. The snapshot covers the current time and the ledger covers the full run. Occupancy uses all nominal slots. Dimensions and mass are descriptive only. Unknown SKUs default to 120 × 100 × 100 cm and 500 kg.
+
 ## v0.12 · Batch layout editing
 
 Start a blank plan and place a rack near the upper left. Choose 阵列复制 to preview a rectangular array. Counts include the source group. Gaps are in metres between group edges. Shift-click to toggle items or drag with 框选设备 to enclose a row. Move, align or delete the selection as a unit. Ctrl+Z undoes a batch and Ctrl+Y redoes it. Green dimensions show the width and depth of the selection.

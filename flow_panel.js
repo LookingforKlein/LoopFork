@@ -7,13 +7,17 @@ function mountFlow({el,plans,current,restore,three}){
  const fleet=()=>+el('fleetAGV').value
  const rackLabel=id=>'R'+String(id+1).padStart(2,'0')
  const fmt=tick=>+(tick/4).toFixed(2)
+ const per=j=>current().items[j.rack].perLevel??2
+ const level=j=>1+Math.floor(j.slot/per(j))
+ const position=j=>1+j.slot%per(j)
+ const strategies={spread:'轮流分配',near:'靠近入库口',random:'随机分配（固定种子）'}
  const orders=experimentUI({el,stop,current,restore,compute,width,fleet,active:()=>run})
  const key=p=>JSON.stringify([width(),fleet(),p,orders()])
  function stop(){
    playing=false;cancelAnimationFrame(request);el('go').textContent='▶ 播放'
  }
  function summary(r){
-   return r.error?[0,'—','—','—']:[r.capacity,r.metres,fmt(r.shipped),fmt(r.ticks)]
+   return r.error?[r.capacity,'—','—','—']:[r.capacity,r.metres,fmt(r.shipped),fmt(r.ticks)]
  }
  function compare(){
    el('simRows').replaceChildren()
@@ -23,7 +27,7 @@ function mountFlow({el,plans,current,restore,three}){
      const row=el('simRows').insertRow()
      if(p===current())row.className='active'
      const vals=metrics.get(key(p))||['未计算','—','—','—']
-     for(const v of [p.name,geometry.metrics(p).slots,...vals])row.insertCell().textContent=v
+     for(const v of [p.name,strategies[p.strategy||'spread'],p.items.reduce((s,o)=>s+(o.initial?.length||0),0),geometry.metrics(p).slots,...vals])row.insertCell().textContent=v
      if(p!==first&&baseline&&baseline[1]!=='—'&&vals[1]!=='—'){
        const delta=n=>n===0?'不变':(n>0?'增加 ':'减少 ')+Math.abs(n)+' 个'
        impact.push(p.name+' 相比 '+first.name+'，名义货位'+delta(geometry.metrics(p).slots-geometry.metrics(first).slots)+'，可达货位'+delta(vals[0]-baseline[0])+'。')
@@ -53,9 +57,21 @@ function mountFlow({el,plans,current,restore,three}){
    stop()
    const rows=['方案,时间秒,货架,层,位置,订单号,SKU,托盘号']
    for(const j of metricFlow.at(run,t).slots.values()){
-     rows.push([csvText(current().name),fmt(Math.floor(t)),rackLabel(j.rack),1+(j.slot>>1),j.slot%2?'右':'左',csvText(j.order.id),csvText(j.order.sku),j.pallet].join(','))
+     rows.push([csvText(current().name),fmt(Math.floor(t)),rackLabel(j.rack),level(j),position(j),csvText(j.order.id),csvText(j.order.sku),j.pallet].join(','))
    }
    downloadCsv('LoopFork-on-rack.csv',rows)
+ }
+ el('liveRack').onchange=()=>{inventoryKey='';update()}
+ el('ledger').onclick=()=>{
+   stop()
+   const rows=['方案,时间秒,作业,货架,层,位置,订单号,SKU,托盘号,结存在架托数']
+   let balance=0
+   const events=[...run.initial,...run.trips].sort((a,b)=>(a.transfer??0)-(b.transfer??0))
+   for(const j of events){
+     balance+=j.incoming===false?-1:1
+     rows.push([csvText(current().name),fmt(j.transfer??0),j.transfer==null?'期初':j.incoming?'上架':'下架',rackLabel(j.rack),level(j),position(j),csvText(j.order.id),csvText(j.order.sku),j.pallet,balance].join(','))
+   }
+   downloadCsv('LoopFork-ledger.csv',rows)
  }
  function inventory(frame){
    if(el('inventoryPanel').hidden)return
@@ -63,12 +79,32 @@ function mountFlow({el,plans,current,restore,three}){
    const key='stock:'+jobs.map(j=>j.pallet).join()
    if(key===inventoryKey)return
    inventoryKey=key
-   el('quantity').textContent='在架 '+jobs.length+' 托 / 可达 '+run.capacity+' 位'
+   el('quantity').textContent='在架 '+jobs.length+' / '+run.nominal+' 位 · '+(run.nominal?100*jobs.length/run.nominal:0).toFixed(1)+'%'
+   el('usage').textContent='期初 '+run.initial.length+' 托 · 全仓空位 '+(run.nominal-jobs.length)
+   const id=+el('liveRack').value,bins=el('liveBins')
+   bins.replaceChildren()
+   if(id>=0){
+     const o=current().items[id],n=o.perLevel??2
+     for(let l=o.levels-1;l>=0;l--){
+       const line=document.createElement('p')
+       line.textContent=(l+1)+' 层 '
+       for(let j=0;j<n;j++){
+         const sku=frame.slots.get(id+'-'+(l*n+j))?.order.sku
+         const b=document.createElement('span')
+         b.textContent=(j+1)+'·'+(sku||'空')+' '
+         b.style.background=sku?(current().products?.find(v=>v.sku===sku)?.color||'#cf7614')+'36':'#edf2f6'
+         line.append(b)
+       }
+       bins.append(line)
+     }
+   }
    const items=el('contents')
    items.textContent=jobs.length?'':run.error||'暂无在架货物。拖动进度条查看入库或出库过程。'
+   if(id>=0&&!jobs.some(j=>j.rack===id))items.textContent='此架为空。'
    for(const j of jobs){
+     if(id>=0&&id!==j.rack)continue
      const row=document.createElement('div')
-     row.textContent=rackLabel(j.rack)+' · '+(1+(j.slot>>1))+' 层'+(j.slot%2?'右':'左')+' · '+j.order.sku+'（'+j.order.id+' / 托 '+j.pallet+'）'
+     row.textContent=rackLabel(j.rack)+' · '+level(j)+' 层 '+position(j)+' 位'+' · '+j.order.sku+'（'+j.order.id+' / 托 '+j.pallet+'）'
      items.append(row)
    }
  }
@@ -76,6 +112,8 @@ function mountFlow({el,plans,current,restore,three}){
    stop();t=0
    svg.querySelector('#metricNet')?.remove()
    run=solve(current())
+   el('allocation').textContent=strategies[run.strategy]+' · 起始可用 '+(run.free||0)+' 位'
+   el('liveRack').replaceChildren(new Option('全部货架',-1),...run.racks.map(r=>new Option(rackLabel(r.id)+(r.stop<0?' · 不可达':''),r.id)))
    inventoryKey=''
    if(focus>=fleet())focus=-1
    el('follow').replaceChildren(new Option('全部车辆',-1))
@@ -87,7 +125,7 @@ function mountFlow({el,plans,current,restore,three}){
    }
    el('follow').value=String(focus)
    el('seek').max=run.ticks
-   for(const id of ['go','seek','restart','trips','record','snapshotCSV'])el(id).disabled=!!run.error
+   for(const id of ['go','seek','restart','trips','record'])el(id).disabled=!!run.error
    const dead=run.racks.filter(r=>r.stop<0)
    el('reachable').textContent=run.capacity+' / '+run.nominal+' 位'
    el('badRacks').textContent=run.error||(dead.length?'不可达 · '+dead.map(r=>rackLabel(r.id)).join('、'):'全部货架可达')
@@ -103,13 +141,13 @@ function mountFlow({el,plans,current,restore,three}){
    const frame=metricFlow.at(run,t)
    el('seek').value=t
    el('timer').textContent=fmt(Math.floor(t))+' / '+fmt(run.ticks)+' s'
-   el('stocks').textContent='已收 '+frame.receipts+'　·　在架 '+frame.stock.size+'　·　在途 '+(frame.receipts-frame.stock.size-frame.dispatches)+'　·　发运 '+frame.dispatches
+   el('stocks').textContent=(run.initial.length?'期初 '+run.initial.length+' · ':'')+'已收 '+frame.receipts+' · 在架 '+frame.stock.size+' · 在途 '+(run.initial.length+frame.receipts-frame.stock.size-frame.dispatches)+' · 发运 '+frame.dispatches
    inventory(frame)
    const selected=frame.vehicles.find(v=>v.j.car===focus)
    const next=focus<0||selected?null:run.trips.find(j=>j.car===focus&&j.begin>t)
    const job=selected?.j||next
    const route=job?job.path.slice(selected?.k||0):[]
-   el('tracking').textContent=run.error|| (focus<0?'选择车辆可单独查看行驶路线。':next?'待命 · 下一趟 '+fmt(next.begin)+' 秒出发':job?'当前任务剩余路线':'任务结束，无后续路线')
+   el('tracking').textContent=run.error|| (focus<0?'选车查看路线，点平面货架查看库存。':next?'待命 · 下一趟 '+fmt(next.begin)+' 秒出发':job?'当前任务剩余路线':'任务结束，无后续路线')
    for(let i=0;i<fleet();i++){
      const v=frame.vehicles.find(v=>v.j.car===i)
      let label=t===run.ticks&&!run.error?'已归队':'入口外待命'
@@ -215,14 +253,19 @@ function mountFlow({el,plans,current,restore,three}){
  }
  el('trips').onclick=()=>{
    const rows=['任务,托盘号,作业,车辆,货架,层,位置,发车秒,货架交接秒,交付秒,回站秒,里程米,净宽米,车数,订单号,SKU,到达秒']
-   run.trips.forEach((j,i)=>rows.push([i+1,j.pallet,j.incoming?'入库':'出库',j.car+1,rackLabel(j.rack),1+Math.floor(j.slot/2),j.slot%2?'右':'左',fmt(j.begin),fmt(j.transfer),fmt(j.incoming?j.transfer:j.delivery),fmt(j.finish),j.distance,width()/10,fleet(),csvText(j.order.id),csvText(j.order.sku),j.order.release].join(',')))
+   run.trips.forEach((j,i)=>rows.push([i+1,j.pallet,j.incoming?'入库':'出库',j.car+1,rackLabel(j.rack),level(j),position(j),fmt(j.begin),fmt(j.transfer),fmt(j.incoming?j.transfer:j.delivery),fmt(j.finish),j.distance,width()/10,fleet(),csvText(j.order.id),csvText(j.order.sku),j.order.release].join(',')))
    downloadCsv('LoopFork-metric-trips.csv',rows)
  }
  el('simCSV').onclick=()=>{
    el('allPlans').click()
-   const rows=['方案,车数,净宽米,名义货位,可达货位,总里程米,末托发运秒,全车回站秒,订单数,托数']
-   for(const p of plans())rows.push(['"'+p.name.replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"',fleet(),width()/10,geometry.metrics(p).slots,...metrics.get(key(p)),orders().length,orders().reduce((s,r)=>s+r.qty,0)].join(','))
+   const rows=['方案,车数,净宽米,名义货位,可达货位,总里程米,末托发运秒,全车回站秒,订单数,托数,期初托数,上架策略']
+   for(const p of plans())rows.push(['"'+p.name.replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"',fleet(),width()/10,geometry.metrics(p).slots,...metrics.get(key(p)),orders().length,orders().reduce((s,r)=>s+r.qty,0),p.items.reduce((s,o)=>s+(o.initial?.length||0),0),strategies[p.strategy||'spread']].join(','))
    downloadCsv('LoopFork-metric-comparison.csv',rows)
  }
- return {compute,stop,update,track,close(){stop();run=null}}
+ function inspect(id){
+   el('liveRack').value=String(id);inventoryKey=''
+   el('inventoryTab').click()
+   el('flowRight').scrollTop=0
+ }
+ return {compute,stop,update,track,inspect,close(){stop();run=null}}
 }

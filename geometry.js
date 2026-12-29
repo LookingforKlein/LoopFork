@@ -13,13 +13,37 @@ const geometry=(()=>{
     if(isGate(o)&&o.x!==0&&o.y!==0&&o.x+o.w!==p.w&&o.y+o.d!==p.d)return '出入库口必须靠墙'
     return ''
   }
+  function validSku(s){return typeof s==='string'&&s.trim()===s&&s.length>0&&s.length<=64&&!/[\r\n\t]/.test(s)}
   function check(p){
     if(!p||typeof p.name!=='string'||!p.name.trim()||p.name.length>36||!Array.isArray(p.items))return '方案名称或结构无效'
     if(![p.w,p.d,p.h].every(Number.isSafeInteger)||Math.min(p.w,p.d)<30||Math.max(p.w,p.d)>3000||p.h<10||p.h>500)return '长宽范围 3–300 米，净高 1–50 米'
+    if(!['spread','near','random'].includes(p.strategy??'spread'))return '未知的上架策略'
+    if(p.products!==undefined&&!Array.isArray(p.products))return '货物资料无效'
+    if(p.products?.length>1000)return '单个方案最多 1000 种货物'
+    const skus=new Set()
+    for(const product of p.products||[]){
+      if(!validSku(product?.sku)||skus.has(product.sku)||typeof product.color!=='string'||!/^#[0-9a-f]{6}$/i.test(product.color)||
+        !['length','width','height','kg'].every(k=>Number.isFinite(product[k])&&product[k]>0&&product[k]<=100000))
+        return '请检查 SKU、颜色和货物尺寸重量（正数，不超过 100000）'
+      skus.add(product.sku)
+    }
+    let occupied=0
     if(p.items.length>300)return '单方案最多 300 件设备'
     for(let i=0;i<p.items.length;i++){
       const a=p.items[i]
       if(!a||typeof a!=='object')return '设备无效'
+      if(a.type==='rack'){
+        const n=a.perLevel??2
+        if(!Number.isInteger(n)||n<1||n>12)return '每层货位数应为 1–12'
+        if(a.initial!==undefined&&!Array.isArray(a.initial))return '初始库存格式错误'
+        const seen=new Set()
+        for(const row of a.initial||[]){
+          if(!Number.isInteger(row?.slot)||row.slot<0||row.slot>=a.levels*n||!skus.has(row.sku)||seen.has(row.slot))
+            return '货架 '+(i+1)+' 存在重复、越界或未知 SKU 的货位'
+          seen.add(row.slot)
+          if(++occupied>1000)return '每个方案最多配置 1000 托初始库存'
+        }
+      }
       const error=fits(p,a)
       if(error)return error
       for(let j=0;j<i;j++)if(overlap(a,p.items[j]))return '设备 '+(j+1)+' 与 '+(i+1)+' 重叠'
@@ -50,7 +74,7 @@ const geometry=(()=>{
       if(isGate(o))continue
       footprint+=o.w*o.d
       volume+=o.w*o.d*o.h
-      if(o.type==='rack'){racks++;slots+=2*o.levels}
+      if(o.type==='rack'){racks++;slots+=(o.perLevel??2)*o.levels}
     }
     return {area:area/100,footprint:footprint/100,coverage:100*footprint/area,
       volume:100*volume/(area*p.h),slots,racks}
@@ -101,7 +125,7 @@ const geometry=(()=>{
     const {w,d}=bounds(items),copies=[]
     for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
       if(!r&&!c)continue
-      for(const o of items)copies.push({...o,x:o.x+c*(w+gapX),y:o.y+r*(d+gapY)})
+      for(const {initial,...o} of items)copies.push({...o,x:o.x+c*(w+gapX),y:o.y+r*(d+gapY)})
     }
     return {copies,error:check({...p,items:p.items.concat(copies)})}
   }

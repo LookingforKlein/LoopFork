@@ -1,0 +1,36 @@
+<style>
+#stockDialog{width:min(880px,96vw);padding:20px;border:0;border-radius:15px;color:#20374b}
+#stockDialog::backdrop{background:#10253780}
+#stockDialog h2{font-size:19px}#stockDialog h3{margin:0 0 8px}
+#stockDialog .row{margin:9px 0}
+#stockDialog input[type=number]{width:82px}
+#stockDialog input[type=color]{width:50px;height:34px;padding:3px}
+#stockDialog .split{display:grid;grid-template-columns:235px 1fr;gap:20px;margin:16px 0}
+#catalog{padding:12px;background:#f0f6f8;border-radius:10px}
+#bins{max-height:34vh;overflow:auto;padding:4px 3px}
+#bins .binRow{display:grid;gap:5px;margin:6px 0;align-items:center;min-width:max-content}
+#bins button{width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bins button.filled{border-left:6px solid;background:#f4f9fb}
+#stockMsg{min-height:22px;color:#087d73}#stockMsg.warn{color:#b14023}
+#stockDialog select{max-width:210px}
+@media(max-width:700px){#stockDialog .split{grid-template-columns:1fr}}
+</style>
+<dialog id="stockDialog" aria-labelledby="stockHeading">
+<div class="row"><h2 id="stockHeading">库存与货位</h2><b id="stockCount" style="margin-right:auto"></b><button id="stockTemplate">下载模板</button><button id="stockImport">导入 Excel</button><input type="file" hidden id="stockFile" accept=".xlsx"></div>
+<p>初始库存会保留到仿真结束。订单使用可达空位，先入库再出库。保存方案请用 JSON，DXF 只保留布局。</p>
+<div class="split">
+<div id="catalog"><h3>货物资料</h3><select id="skuList" class="wide"></select>
+<label>货物编号 SKU<input id="skuCode" maxlength="64" placeholder="例如 A-01"></label>
+<div class="fields" style="margin-top:10px">
+<label>长 cm<input type="number" id="prodLength"></label><label>宽 cm<input type="number" id="prodWidth"></label>
+<label>高 cm<input type="number" id="prodHeight"></label><label>重量 kg<input type="number" id="prodKg"></label>
+<label>标识颜色<input type="color" id="prodColor"></label><button id="skuSave">保存货物</button></div>
+<p>尺寸和重量仅用于记录，不校验承重或装载。相同编号的订单沿用标识颜色。</p></div>
+<div style="min-width:0">
+<div class="row">货架<select id="rackList" aria-label="选择货架"></select><label>层数<input type="number" id="rackLevels" min="1" max="20"></label><label>每层货位<input type="number" id="perLevel" min="1" max="12"></label><button id="resizeRack">更新规格</button></div>
+<div class="row"><b id="binHeading"></b><button id="clearRack" style="margin-left:auto">清空此架</button></div>
+<p>先保存或选择货物，再点空位放入一托。点已占用的位置取下。位置从左向右，竖架从上向下编号。</p>
+<div id="bins"></div></div></div>
+<div class="row">订单上架策略<select id="strategy"><option value="spread">轮流分配</option><option value="near">靠近入库口</option><option value="random">随机分配（可复现）</option></select><small>应用于当前方案</small></div>
+<p id="stockMsg" role="status"></p><div class="row" style="justify-content:flex-end"><button id="stockCancel">取消</button><button id="stockApply" class="primary">应用到方案</button></div>
+</dialog>

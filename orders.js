@@ -1,5 +1,5 @@
 // Read a bounded subset of XLSX locally. Formulas and macros are never run.
-async function workbookRows(file){
+async function workbookRows(file,inventory=false){
  const bytes=new Uint8Array(await file.arrayBuffer())
  const view=new DataView(bytes.buffer), decoder=new TextDecoder()
  const u16=i=>view.getUint16(i,true),u32=i=>view.getUint32(i,true)
@@ -56,6 +56,10 @@ async function workbookRows(file){
      values[ref.charCodeAt(0)-65]=String(type==='s'?shared[Number(v)]??'':type==='inlineStr'?rich(cell):v).trim()
    }
    if(values.some(Boolean))rows.push({values,line:row.getAttribute('r')})
+ }
+ if(inventory){
+   if(rows.shift()?.values.join('|')!=='货架|层|位置|SKU'||!rows.length)throw Error('请使用库存模板，至少填写一行。')
+   return rows
  }
  if(rows.shift()?.values.join('|')!=='订单号|SKU|托数|到达秒')throw Error('首张表前四列应为 订单号、SKU、托数、到达秒。')
  return checkOrders(rows.map(({values:[id,sku,qty,release],line})=>({id,sku,qty:Number(qty),release:release?Number(release):NaN,line})))

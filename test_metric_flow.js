@@ -65,3 +65,37 @@ for(const p of [plan,dense,small]){
  }
 }
 console.log(count,'metric layout simulations passed')
+
+// Reserved inventory, variable rack depths, split waves and deterministic replay.
+const seeded=structuredClone(small)
+seeded.products=[{sku:'OLD',length:100,width:90,height:60,kg:10,color:'#aaccee'}]
+const rack=seeded.items[0]
+rack.perLevel=3
+rack.initial=[{slot:0,sku:'OLD'},{slot:2,sku:'OLD'}]
+assert.equal(G.check(seeded),'')
+assert.equal(G.metrics(seeded).slots,3)
+assert.equal(G.arrayPlan(seeded,[rack],1,2,0,0).copies[0].initial,undefined)
+const batches=M.schedule(M.analyse(seeded),3,4)
+assert.equal(batches.free,1)
+assert.equal(batches.trips.length,8)
+assert.ok(batches.trips.every(j=>j.slot===1))
+for(let t=batches.ticks;t>=0;t--){
+ const f=M.at(batches,t)
+ assert.equal(f.slots.get('0-0').order.sku,'OLD')
+ assert.equal(f.slots.get('0-2').order.sku,'OLD')
+ assert.equal(f.stock.size+f.dispatches+f.vehicles.filter(v=>v.loaded).length,2+f.receipts)
+}
+rack.initial.push({slot:1,sku:'OLD'})
+assert.match(M.schedule(M.analyse(seeded)).error,/已满/)
+rack.initial.push({slot:1,sku:'OLD'})
+assert.match(G.check(seeded),/重复/)
+rack.initial=[]
+rack.perLevel=0
+assert.match(G.check(seeded),/货位数/)
+const nearest=M.schedule(M.analyse({...plan,strategy:'near'}))
+const dist=r=>nearest.start.dist[r.stop]
+assert.equal(dist(nearest.racks.find(r=>r.id===nearest.trips[0].rack)),Math.min(...nearest.racks.map(dist)))
+const shuffled=()=>M.schedule(M.analyse({...plan,strategy:'random'})).trips.map(j=>[j.rack,j.slot])
+assert.deepEqual(shuffled(),shuffled())
+assert.notDeepEqual(shuffled(),nearest.trips.map(j=>[j.rack,j.slot]))
+console.log('Initial stock, occupancy, full capacity and allocation strategies passed')

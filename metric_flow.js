@@ -15,7 +15,11 @@ const metricFlow=(()=>{
        block.fill(1,j*nx+left,j*nx+right)
    })
    for(let i=0;i<n;i++)if(x(i)<half||y(i)<half||x(i)>p.w-half||y(i)>p.d-half)block[i]=1
-   const base={nx,ny,width,x,y,racks,capacity:0,nominal:racks.reduce((s,r)=>s+2*r.o.levels,0)}
+   const initial=racks.flatMap(({id,o})=>(o.initial||[]).map(({slot,sku})=>({
+     rack:id,slot,order:{id:'期初',sku},pallet:'I'+(id+1)+'-'+(slot+1)
+   })))
+   const base={nx,ny,width,x,y,racks,initial,strategy:p.strategy||'spread',capacity:0,
+     nominal:racks.reduce((s,r)=>s+(r.o.perLevel??2)*r.o.levels,0)}
    function gate(type){
      const o=p.items.find(v=>v.type===type)
      if(!o)return -1
@@ -70,7 +74,7 @@ const metricFlow=(()=>{
          if(score<best){r.stop=i;best=score}
        }
      }
-     if(r.stop>=0)capacity+=2*o.levels
+     if(r.stop>=0)capacity+=(o.perLevel??2)*o.levels
    }
    if(!capacity)return {...base,error:'没有可服务的货架，请在货架长边留出连续通道。'}
    return {...base,inlet,outlet,start,end,capacity}
@@ -90,8 +94,21 @@ const metricFlow=(()=>{
    const back=trace(start,outlet),available=Array(count).fill(0)
    const racks=map.racks.filter(r=>r.stop>=0)
    const slots=[]
-   for(let l=0;slots.length<Math.min(total,map.capacity);l++)
-     for(const r of racks)if(l<2*r.o.levels)slots.push({r,l})
+   const reserved=new Set(map.initial.map(j=>j.rack+'-'+j.slot))
+   const depth=Math.max(...racks.map(r=>(r.o.perLevel??2)*r.o.levels))
+   for(let l=0;l<depth;l++)for(const r of racks)
+     if(l<(r.o.perLevel??2)*r.o.levels&&!reserved.has(r.id+'-'+l))slots.push({r,l})
+   if(!slots.length)return {...map,free:0,error:'可达货位已满，请腾出期初货位或增加货架。',trips:[],ticks:0,metres:0}
+   if(map.strategy==='near')slots.sort((a,b)=>start.dist[a.r.stop]-start.dist[b.r.stop])
+   if(map.strategy==='random'){
+     // Fixed seed so saved experiments and comparisons are reproducible.
+     let seed=1307
+     for(let i=slots.length-1;i>0;i--){
+       seed=(Math.imul(seed,1664525)+1013904223)>>>0
+       const j=Math.floor((seed/4294967296)*(i+1))
+       ;[slots[i],slots[j]]=[slots[j],slots[i]]
+     }
+   }
    const trips=[]
    let ticks=0,metres=0,depart=0,shipped=0
    function conflict(path,t){
@@ -110,7 +127,7 @@ const metricFlow=(()=>{
      }
      return false
    }
-   for(let offset=0;offset<total;offset+=map.capacity){
+   for(let offset=0;offset<total;offset+=slots.length){
      const wave=slots.slice(0,total-offset)
      for(const incoming of [true,false]){
        depart=ticks
@@ -139,10 +156,14 @@ const metricFlow=(()=>{
        })
      }
    }
-   return {...map,trips,ticks,metres,shipped,total,count}
+   return {...map,free:slots.length,trips,ticks,metres,shipped,total,count}
  }
  function at(run,t){
    const vehicles=[],stock=new Set(),slots=new Map()
+   for(const j of run.initial||[]){
+     const key=j.rack+'-'+j.slot
+     stock.add(key);slots.set(key,j)
+   }
    let receipts=0,dispatches=0
    for(const j of run.trips){
      const key=j.rack+'-'+j.slot

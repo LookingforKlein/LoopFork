@@ -78,12 +78,13 @@ nav{margin:9px 0}
 <label>垂直净距（米）<input type="number" id="gapY" min="0" step="0.1" value="2"></label></div>
 <svg id="arrayMap" aria-label="阵列预览"></svg><p id="arrayStatus" role="status"></p>
 <div class="row" style="justify-content:flex-end"><button id="arrayCancel">取消</button><button class="primary" id="arrayApply">确认复制</button></div></dialog>
+<!--STOCK_EDITOR-->
 <!--CAD-->
 <!--HISTORY-->
 <article><aside class="panel" id="flowLeft" hidden><h3>仿真参数</h3>
 <label>车辆所需净宽<select id="widthAGV" class="wide"><option value="8">0.8 米</option><option value="10">1.0 米</option><option value="12" selected>1.2 米</option><option value="16">1.6 米</option></select></label>
 <label>AGV 数量<select id="fleetAGV" class="wide"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option></select></label>
-<label><input type="checkbox" id="net"> 平面显示可达路网</label><hr><h3>作业批次</h3><p>点播放或拖动进度条查看库存。货物按到达时间入库，随后按原货位拣选出库。库容不足时分批执行。</p><hr>
+<label><input type="checkbox" id="net"> 平面显示可达路网</label><hr><h3>作业批次</h3><p id="allocation"></p><p>点播放或拖动进度条查看库存。货物按到达时间入库，随后按原货位拣选出库。库容不足时分批执行。</p><hr>
 <p>行驶速度　1 m/s<br>货架交接　5 秒<br>出库卸货　8 秒<br>网格间距　0.25 m</p>
 <hr><button id="trips" class="wide">导出任务 CSV</button>
 </aside>
@@ -100,10 +101,10 @@ nav{margin:9px 0}
 <span id="timer"></span><select id="pace" aria-label="回放倍速"><option value="1">1×</option><option value="8">8×</option><option value="32" selected>32×</option><option value="128">128×</option></select></div>
 <div class="row" style="justify-content:space-between;margin-top:10px"><b id="stocks"></b><small>蓝 · 空车　橙 · 载货　红 · 不可达</small></div></div>
 </section>
-<aside class="panel" id="right"><h3>仓库属性</h3>
+<aside class="panel" id="right"><h3>仓库属性</h3><button id="openStock" class="wide primary" title="先放置货架，再配置库存">库存与货位</button>
 <div class="fields" style="margin-top:8px"><label>长度<input id="w" type="number"></label><label>宽度<input id="d" type="number"></label><label>净高<input id="h" type="number"></label><button id="size" style="align-self:end">应用尺寸</button></div><hr>
 <h3 id="title">设备属性</h3><p id="empty">选中设备后，可修改其坐标和尺寸。</p>
-<button class="wide" id="arrayOpen">阵列复制</button>
+<button class="wide" id="rackStock" style="margin-bottom:6px">查看货位</button><button class="wide" id="arrayOpen">阵列复制</button>
 <div id="groupTools" hidden><p id="groupSize"></p>
 <div class="fields"><button data-side="left">左对齐</button><button data-side="right">右对齐</button><button data-side="top">顶对齐</button><button data-side="bottom">底对齐</button></div>
 <button id="deleteGroup" class="wide" style="color:#ae3426">删除所选设备</button></div>
@@ -111,18 +112,20 @@ nav{margin:9px 0}
 <div class="row" id="ops" style="margin-top:9px"><button id="rotate">旋转</button><button id="copy">复制</button><button id="remove">删除</button></div></div></aside>
 <aside class="panel" id="flowRight" hidden><div class="row"><button class="on" id="results">作业结果</button><button id="inventoryTab">在架库存</button></div>
 <hr><label>查看搬运车剩余路径<select class="wide" id="follow"></select></label><p id="tracking"></p>
-<div id="inventoryPanel" hidden><h3 id="quantity"></h3><button class="wide" id="snapshotCSV">导出在架明细 CSV</button><p>货架 · 层位 · 货物编号（SKU）</p><p id="contents"></p></div>
+<div id="inventoryPanel" hidden><h3 id="quantity"></h3><p id="usage"></p>
+<select id="liveRack" class="wide" aria-label="按货架查看库存"></select><div id="liveBins" style="max-height:160px;overflow:auto"></div>
+<button class="wide" id="ledger">导出库存流水 CSV</button><button class="wide" id="snapshotCSV">导出在架明细 CSV</button><p>货架 · 层位 · 货物编号（SKU）</p><p id="contents"></p></div>
 <div id="resultsPanel">
 <small>可达 / 名义货位</small><strong id="reachable"></strong><p id="badRacks"></p><hr>
 <small>末托发运</small><strong id="shipment"></strong>
 <small>全部车辆回站</small><strong id="finish"></strong>
 <small>总行驶里程</small><strong id="travel"></strong>
 <hr><h3>车辆状态</h3><div id="carList"></div></div></aside>
-</article><div id="stats" class="panel"></div><div id="simTable" class="panel" hidden><div class="row" style="justify-content:space-between;margin-bottom:9px"><h3 style="margin:0">同参数方案对比</h3><div><button id="allPlans">计算全部方案</button> <button id="simCSV">导出对比 CSV</button></div></div>
-<table><thead><tr><th>方案</th><th>名义货位</th><th>可达货位</th><th>里程 m</th><th>末托发运 s</th><th>全车回站 s</th></tr></thead><tbody id="simRows"></tbody></table>
+</article><div id="stats" class="panel"></div><div id="simTable" class="panel" hidden><div class="row" style="justify-content:space-between;margin-bottom:9px"><h3 style="margin:0">同批订单方案对比</h3><div><button id="allPlans">计算全部方案</button> <button id="simCSV">导出对比 CSV</button></div></div>
+<table><thead><tr><th>方案</th><th>上架策略</th><th>期初托数</th><th>名义货位</th><th>可达货位</th><th>里程 m</th><th>末托发运 s</th><th>全车回站 s</th></tr></thead><tbody id="simRows"></tbody></table>
 <p id="impact" class="active"></p><p>使用各方案的首个入库口和首个出库口。AGV 从入库口发车，冲突时推迟发车。平面图绿点为交接点。可达性仅按网格、方形净宽与货架长边判定。</p></div>
 
 <div id="compare" class="panel"><div class="row" style="justify-content:space-between;margin-bottom:9px"><h3 style="margin:0">方案对比</h3><button id="report">导出对比 CSV</button></div>
 <table><thead><tr><th>方案</th><th>面积 m²</th><th>设备占地 m²</th><th>占地率</th><th>体积占比</th><th>货架数</th><th>名义货位</th><th>最窄排间距 m</th><th>入 / 出库口</th></tr></thead><tbody id="rows"></tbody></table></div>
-<p id="hint">按设备外包尺寸计算占地与体积，出入库口不计入。每层按两个货位估算。排间距只比较长边相对且投影重叠的平行货架，不扣除其他障碍物。点击“运行仿真”验证当前布局。在架库存跟随本方案的回放时间。离开前请导出方案文件。</p>
+<p id="hint">按设备外包尺寸计算占地与体积，出入库口不计入。每层默认两个货位，可在库存与货位中调整。排间距只比较长边相对且投影重叠的平行货架，不扣除其他障碍物。点击“运行仿真”验证当前布局。在架库存跟随本方案的回放时间。离开前请导出方案文件。</p>
 </div>

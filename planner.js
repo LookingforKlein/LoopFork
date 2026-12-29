@@ -82,6 +82,10 @@ function launchPlanner(host){
    next.index=idx<0?next.plans.push(plan)-1:idx
    return commit(next,-1)
  }
+ mountStockEditor({el,current,clone,commitDraft:p=>{
+   tool=''
+   return edit(plan=>Object.assign(plan,p))
+ },selected:()=>selected})
  const flow=mountFlow({el,restore,plans:()=>state.plans,current,three:()=>is3D?render:null})
  function layoutMode(on){
    running=on;drag=null;tool='';select(-1)
@@ -106,6 +110,9 @@ function launchPlanner(host){
  host.stopFlow=flow.stop
  function refresh(recalculate=true){
    const p=current(),o=p.items[selected],m=G.metrics(p)
+   const occupied=p.items.reduce((n,item)=>n+(item.initial?.length||0),0)
+   el('openStock').textContent='库存与货位 · '+occupied+' / '+m.slots
+   el('openStock').disabled=!m.racks
    el('deletePlan').disabled=state.plans.length===1
    el('undo').disabled=!past.length;el('redo').disabled=!future.length
    el('planList').replaceChildren(...state.plans.map((p,i)=>new Option(p.name,i)))
@@ -113,6 +120,8 @@ function launchPlanner(host){
    el('name').value=p.name
    for(const k of ['w','d','h'])setField(k,p[k])
    el('title').textContent=o?nameOf(o,selected)+' · '+(factor()===10?'m':'cm'):'设备属性'
+   el('rackStock').hidden=selection.size!==1||o?.type!=='rack'
+   if(o?.type==='rack')el('rackStock').textContent='查看货位 · '+(o.initial?.length||0)+' / '+o.levels*(o.perLevel??2)
    const multi=selection.size>1
    el('empty').hidden=!!o;el('props').hidden=!o||multi
    el('arrayOpen').hidden=!o||is3D
@@ -182,7 +191,7 @@ function launchPlanner(host){
      const {x,y,w,d,type}=o, mark=selection.has(i)
      const bad=moving&&drag.invalid
      const col=bad?'#c43a34':palette[type],line=mark?Math.min(s*.18/camera.z,w/4,d/4):0
-     out+='<g data-i="'+i+'" transform="translate('+x+' '+y+')" style="cursor:move"><rect width="'+w+'" height="'+d+'" rx=".6" fill="'+col+'" stroke="'+(bad?'#c43a34':'#06b8a4')+'" stroke-width="'+line+'"/>'
+     out+='<g data-i="'+i+'" transform="translate('+x+' '+y+')" style="cursor:'+(running?(type==='rack'?'pointer':'grab'):'move')+'"><rect width="'+w+'" height="'+d+'" rx=".6" fill="'+col+'" stroke="'+(bad?'#c43a34':'#06b8a4')+'" stroke-width="'+line+'"/>'
      if(type==='rack'){
        const vertical=d>w
        out+='<g transform="'+(vertical?'translate('+w+' 0) rotate(90)':'')+'">'
@@ -239,6 +248,9 @@ function launchPlanner(host){
    }
    if(e.button===0&&running&&e.target.closest('[data-car]')){
      flow.track(e.target.closest('[data-car]').dataset.car);return
+   }
+   if(running&&e.button===0&&current().items[hit]?.type==='rack'){
+     flow.inspect(hit);return
    }
    if(e.button!==0||running||(!tool&&!e.target.closest('[data-i]'))){
      e.preventDefault();pan=xy(e);svg.setPointerCapture(e.pointerId);return
@@ -337,7 +349,8 @@ function launchPlanner(host){
    }
    Object.assign(p,{w,d,h:value('h')})
  })
- el('apply').onclick=()=>edit(p=>{for(const k in fields)p.items[selected][k]=value('o'+k,k==='levels')})
+ el('apply').onclick=()=>edit(p=>{
+   for(const k in fields)p.items[selected][k]=value('o'+k,k==='levels')})
  el('rotate').onclick=()=>edit(p=>{
    const o=p.items[selected];[o.w,o.d]=[o.d,o.w]
    if(G.isGate(o))Object.assign(o,G.move(p,o,o.x,o.y,1,false))
@@ -349,7 +362,7 @@ function launchPlanner(host){
    const candidates=[]
    for(const x of xs)for(const y of ys)if(x>=0&&y>=0&&x+o.w<=p.w&&y+o.d<=p.d)candidates.push({x,y,dist:Math.abs(x-o.x)+Math.abs(y-o.y)})
    for(const {x,y} of candidates.sort((a,b)=>a.dist-b.dist)){
-     const copy={...o,x,y}
+     const copy={...o,x,y};delete copy.initial
      if(G.isGate(copy)&&x&&y&&x+o.w!==p.w&&y+o.d!==p.d)continue
      if(!p.items.some(b=>G.overlap(b,copy))){edit(v=>v.items.push(copy),p.items.length);return}
    }
@@ -401,7 +414,7 @@ function launchPlanner(host){
  el('upload').onchange=async e=>{
    const file=e.target.files[0];if(!file)return
    try{
-     if(file.size>3000000)throw Error()
+     if(file.size>20000000)throw Error()
      const {format,plans,index}=JSON.parse(await file.text())
      if(format!=='LoopFork-metric-1'||!Array.isArray(plans)||!Number.isInteger(index)||index<0||index>=plans.length)throw Error()
      if(commit({plans,index},-1))note('已载入 '+plans.length+' 套方案，可撤销恢复原方案。')
@@ -428,7 +441,7 @@ function launchPlanner(host){
  }
  el('top').onclick=()=>toggle(false);el('orbit').onclick=()=>toggle(true)
  window.addEventListener('keydown',e=>{
-   if(dialog.open||document.getElementById("guideDialog").open||running||host.hidden||el("cadDialog").open||['INPUT','SELECT'].includes(root.activeElement?.tagName))return
+   if(el("stockDialog").open||dialog.open||document.getElementById("guideDialog").open||running||host.hidden||el("cadDialog").open||['INPUT','SELECT'].includes(root.activeElement?.tagName))return
    if(e.key==='Escape'){drag=null;box=null;pan=null;tool='';select(-1);refresh();return}
    if(drag||box||pan)return
    if(e.ctrlKey||e.metaKey){

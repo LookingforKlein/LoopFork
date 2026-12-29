@@ -23,9 +23,13 @@ function makePlanner3D(canvas){
        const gap=h/levels
        for(let j=0;j<levels;j++){
          part(0,0,gap*(j+.09),a,b,gap*.12,blocked?0xd32c27:0xf39936)
-         for(const u of [-1,1]){
-           if(flowMode)cargo.push({key:i+'-'+(j*2+(u>0?1:0)),index:boxes.length})
-           part(a*.22*u,0,gap*(j+.48),a*.4,b*.82,gap*.62,(i+j)%3?0xdfb57f:0x7fb0cb)
+         const n=o.perLevel??2
+         for(let u=0;u<n;u++){
+           const slot=j*n+u,initial=o.initial?.find(row=>row.slot===slot)
+           if(!flowMode&&!initial)continue
+           const color=p.products?.find(v=>v.sku===initial?.sku)?.color||'#dfb57f'
+           if(flowMode)cargo.push({key:i+'-'+slot,index:boxes.length})
+           part(a*.9*((u+.5)/n-.5),0,gap*(j+.48),a*.8/n,b*.82,gap*.62,color)
          }
        }
      }else if(geometry.isGate(o)){
@@ -96,6 +100,11 @@ function makePlanner3D(canvas){
    if(play){
      for(const o of cargo){
        const visible=play.frame.stock.has(o.key)
+       const sku=play.frame.slots.get(o.key)?.order.sku
+       if(visible&&sku!==o.sku){
+         const color=p.products?.find(v=>v.sku===sku)?.color||'#dfb57f'
+         base.setColorAt(o.index,new T.Color(color));base.instanceColor.needsUpdate=true;o.sku=sku
+       }
        if(visible!==o.visible){base.setMatrixAt(o.index,visible?o.matrix:hidden);base.instanceMatrix.needsUpdate=true;o.visible=visible}
      }
      for(const v of play.frame.vehicles){

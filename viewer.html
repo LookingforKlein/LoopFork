@@ -53,10 +53,11 @@ header button{padding:7px 12px}
 <header><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="#52ddbe" stroke-width="5" d="M16 26H7V6H25V19H14M12 14V25"/></svg><b>LoopFork<small>仓储仿真实验室</small></b>
 <button id="planTab" class="on">自由规划</button><button id="simTab" title="在独立布局中比较车数、路径和派车规则">AGV 调度实验</button>
 <button id="guide" style="margin-left:auto">上手指南</button>
-<button id="simulate">运行仿真</button><small style="color:#adcad9">v0.12</small></header>
+<button id="simulate">运行仿真</button><small style="color:#adcad9">v0.13</small></header>
 <dialog id="guideDialog"><h2>第一次试试加一排货架</h2>
 <ol><li>进入「自由规划」，选 A。也可以新建方案，放一个货架、一个入库口和一个出库口，货架长边留出通道。</li>
 <li>批量布置时，选一个货架点「阵列复制」。按住 Shift 点选多件或拖框，再一起移动或对齐。</li>
+<li>需要设置已有货物时，打开「库存与货位」，导入模板或手动放货，点「应用到方案」。</li>
 <li>点右上角「运行仿真」，再点「播放」。默认有 30 托货物。AGV 是自动搬运车，橙色表示载货，蓝色表示空车。</li>
 <li>拖动进度条，在右侧「在架库存」查看货物放在哪一层。选一辆车，观察它的剩余路线。</li>
 <li>点下方「计算全部方案」，看 B 多了多少货位、车实际能到多少。试把车辆净宽从 1.2 米改为 1 米，再算一次。</li></ol>
