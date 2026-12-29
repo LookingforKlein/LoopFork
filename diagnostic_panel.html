@@ -1,0 +1,33 @@
+<style>
+#diagnosis{width:min(930px,95vw);max-height:90vh;border:0;border-radius:16px;padding:21px;color:#20374b}
+#diagnosis::backdrop{background:#10253788}
+#diagnosis h3{margin:16px 0 6px}
+#diagnosis p{font-size:13px;overflow-wrap:anywhere}
+#diagName{margin-right:auto;max-width:55%;overflow-wrap:anywhere}
+#diagTiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:13px 0}
+#diagTiles div{background:#eef6f6;padding:11px;border-radius:8px}
+#diagTiles b{display:block;color:#056f69;font-size:20px}
+#diagAdvice{padding:10px 12px;background:#fff6e7;color:#814712;border-radius:8px}
+#rackIssues{max-height:218px;overflow:auto}
+#diagCols{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+#widthChoices .on:disabled{opacity:1}#diagCols button{margin:7px 4px 0 0}
+#heatKey{background:linear-gradient(90deg,#34b9b0,#ffc34e,#db3e27);height:6px;border-radius:3px}
+#layers{margin:10px 0}
+#layers select{margin-bottom:3px}
+#bestPlans{overflow-wrap:anywhere;color:#176c63}
+@media(max-width:680px){#diagTiles{grid-template-columns:1fr 1fr}#diagCols{grid-template-columns:1fr}}
+</style>
+<dialog id="diagnosis" aria-labelledby="diagName">
+<div class="row"><h2 id="diagName"></h2><button id="diagCSV">导出诊断 CSV</button><button id="diagClose" class="primary">返回工作台</button></div>
+<p id="diagContext"></p><div id="diagTiles"></div><p id="diagAdvice"></p>
+<div id="diagCols">
+<div><h3>货架与通道</h3><p id="gapInfo"></p>
+<div id="rackIssues"><table><thead><tr><th>不可达</th><th>两侧净距 m</th><th>损失</th><th>期初</th></tr></thead><tbody id="deadRows"></tbody></table></div>
+<h3>空间检查</h3><p id="emptyArea"></p><button data-layer="space">标出空地</button></div>
+<div><h3>出入库口与发车</h3><p id="gateInfo"></p><p id="delayInfo"></p>
+<button data-layer="moves">通行热力图</button><button data-layer="conflicts">发车冲突图</button>
+<button id="tryUnload">试算卸货 8 → 4 秒</button><p id="trial" role="status"></p>
+<h3>改变车辆净宽，再看可达货位</h3><p id="widthHint"></p><div id="widthChoices"></div></div>
+</div>
+<hr><p>净距沿货架长边中点量至障碍物或墙面。可达性按 0.25 米网格和方形车辆计算。净宽试算仅用于比较模型参数，不能作为现场安全间距依据。</p>
+</dialog>

@@ -100,6 +100,10 @@ function launchPlanner(host){
    if(!running&&is3D)toggle(false)
    else refresh()
  }
+ document.getElementById('diagnose').onclick=()=>{
+   if(!running)document.getElementById('simulate').click()
+   flow.diagnose()
+ }
  mountCad({el,current,sample:demo,append(plan){
    const next=clone(state)
    next.index=next.plans.push(plan)-1

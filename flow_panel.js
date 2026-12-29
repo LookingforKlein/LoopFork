@@ -12,6 +12,7 @@ function mountFlow({el,plans,current,restore,three}){
  const position=j=>1+j.slot%per(j)
  const strategies={spread:'轮流分配',near:'靠近入库口',random:'随机分配（固定种子）'}
  const orders=experimentUI({el,stop,current,restore,compute,width,fleet,active:()=>run})
+ const diagnostics=mountDiagnosis({el,current,orders,active:()=>run,stop,compute,rackLabel,fleet})
  const key=p=>JSON.stringify([width(),fleet(),p,orders()])
  function stop(){
    playing=false;cancelAnimationFrame(request);el('go').textContent='▶ 播放'
@@ -33,6 +34,13 @@ function mountFlow({el,plans,current,restore,three}){
        impact.push(p.name+' 相比 '+first.name+'，名义货位'+delta(geometry.metrics(p).slots-geometry.metrics(first).slots)+'，可达货位'+delta(vals[0]-baseline[0])+'。')
      }
    }
+   const entries=plans().map(p=>({name:p.name,result:metrics.get(key(p))}))
+   const winners=diagnosis.winners(entries)
+   const valid=entries.filter(e=>e.result&&e.result[1]!=='—').length
+   const titles=['可达货位最多','总里程最短','全车回站最快'],units=[' 位',' m',' s']
+   el('bestPlans').textContent=entries.some(e=>!e.result)?'点击「计算全部方案」比较可达货位、总里程和回站时间。':
+     valid<2?'至少需要两个能完成作业的方案才能评比。':
+     '完成作业 '+valid+' / '+entries.length+' 个方案。'+winners.map(({names,value},i)=>titles[i]+'为 '+names.join('、')+'（'+value+units[i]+'）').join('。')
    el('impact').textContent=impact.join(' ')
 
  }
@@ -112,6 +120,7 @@ function mountFlow({el,plans,current,restore,three}){
    stop();t=0
    svg.querySelector('#metricNet')?.remove()
    run=solve(current())
+   diagnostics.reset()
    el('allocation').textContent=strategies[run.strategy]+' · 起始可用 '+(run.free||0)+' 位'
    el('liveRack').replaceChildren(new Option('全部货架',-1),...run.racks.map(r=>new Option(rackLabel(r.id)+(r.stop<0?' · 不可达':''),r.id)))
    inventoryKey=''
@@ -153,7 +162,7 @@ function mountFlow({el,plans,current,restore,three}){
      let label=t===run.ticks&&!run.error?'已归队':'入口外待命'
      if(v){
        const j=v.j
-       const phase=t<j.transfer-20?(j.incoming?'入库搬运':'前往拣选'):t<j.transfer?(j.incoming?'上架':'拣选'):j.incoming||t>=j.delivery?'空车返回':t>=j.delivery-32?'卸货':'出库搬运'
+       const phase=t<j.transfer-20?(j.incoming?'入库搬运':'前往拣选'):t<j.transfer?(j.incoming?'上架':'拣选'):j.incoming||t>=j.delivery?'空车返回':t>=j.delivery-run.unload?'卸货':'出库搬运'
        label=phase+' · '+rackLabel(j.rack)+' / 托 '+j.pallet
      }
      const button=el('carList').children[i]
@@ -198,8 +207,9 @@ function mountFlow({el,plans,current,restore,three}){
    net.setAttribute('stroke-width','.32');net.setAttribute('fill','none')
    svg.insertBefore(net,svg.querySelector('#motion'))
  }
- el('net').onchange=roadLayer
+ el('net').onchange=()=>{if(el('net').checked)diagnostics.clear();roadLayer()}
  function overlay(frame,route){
+   if(el('heatMode').value!=='off'&&!svg.querySelector('#diagnosticLayer'))diagnostics.layer()
    if(el('net').checked&&!svg.querySelector('#metricNet'))roadLayer()
 
    let out=''
@@ -252,8 +262,8 @@ function mountFlow({el,plans,current,restore,three}){
    compare()
  }
  el('trips').onclick=()=>{
-   const rows=['任务,托盘号,作业,车辆,货架,层,位置,发车秒,货架交接秒,交付秒,回站秒,里程米,净宽米,车数,订单号,SKU,到达秒']
-   run.trips.forEach((j,i)=>rows.push([i+1,j.pallet,j.incoming?'入库':'出库',j.car+1,rackLabel(j.rack),level(j),position(j),fmt(j.begin),fmt(j.transfer),fmt(j.incoming?j.transfer:j.delivery),fmt(j.finish),j.distance,width()/10,fleet(),csvText(j.order.id),csvText(j.order.sku),j.order.release].join(',')))
+   const rows=['任务,托盘号,作业,车辆,货架,层,位置,发车秒,货架交接秒,交付秒,回站秒,里程米,净宽米,车数,订单号,SKU,到达秒,冲突推迟秒']
+   run.trips.forEach((j,i)=>rows.push([i+1,j.pallet,j.incoming?'入库':'出库',j.car+1,rackLabel(j.rack),level(j),position(j),fmt(j.begin),fmt(j.transfer),fmt(j.incoming?j.transfer:j.delivery),fmt(j.finish),j.distance,width()/10,fleet(),csvText(j.order.id),csvText(j.order.sku),j.order.release,fmt(j.begin-j.ready)].join(',')))
    downloadCsv('LoopFork-metric-trips.csv',rows)
  }
  el('simCSV').onclick=()=>{
@@ -267,5 +277,5 @@ function mountFlow({el,plans,current,restore,three}){
    el('inventoryTab').click()
    el('flowRight').scrollTop=0
  }
- return {compute,stop,update,track,inspect,close(){stop();run=null}}
+ return {compute,stop,update,track,inspect,diagnose:diagnostics.show,close(){stop();diagnostics.reset();run=null}}
 }

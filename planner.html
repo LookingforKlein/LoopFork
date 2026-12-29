@@ -83,11 +83,14 @@ nav{margin:9px 0}
 <svg id="arrayMap" aria-label="阵列预览"></svg><p id="arrayStatus" role="status"></p>
 <div class="row" style="justify-content:flex-end"><button id="arrayCancel">取消</button><button class="primary" id="arrayApply">确认复制</button></div></dialog>
 <!--STOCK_EDITOR-->
+<!--DIAG-->
 <!--CAD-->
 <!--HISTORY-->
 <article><aside class="panel" id="flowLeft" hidden><h3>仿真参数</h3>
 <label>车辆所需净宽<select id="widthAGV" class="wide"><option value="8">0.8 米</option><option value="10">1.0 米</option><option value="12" selected>1.2 米</option><option value="16">1.6 米</option></select></label>
 <label>AGV 数量<select id="fleetAGV" class="wide"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option></select></label>
+<div id="layers"><label>平面分析图层<select class="wide" id="heatMode"><option value="off">关闭</option><option value="moves">通行频次</option><option value="conflicts">发车冲突</option><option value="space">最大空矩形</option></select></label>
+<div id="heatLegend" hidden><div id="heatKey"></div><p id="heatText"></p></div></div>
 <label><input type="checkbox" id="net"> 平面显示可达路网</label><hr><h3>作业批次</h3><p id="allocation"></p><p>点播放或拖动进度条查看库存。货物按到达时间入库，随后按原货位拣选出库。库容不足时分批执行。</p><hr>
 <p>行驶速度　1 m/s<br>货架交接　5 秒<br>出库卸货　8 秒<br>网格间距　0.25 m</p>
 <hr><button id="trips" class="wide">导出任务 CSV</button>
@@ -128,7 +131,7 @@ nav{margin:9px 0}
 <hr><h3>车辆状态</h3><div id="carList"></div></div></aside>
 </article><div id="stats" class="panel"></div><div id="simTable" class="panel" hidden><div class="row" style="justify-content:space-between;margin-bottom:9px"><h3 style="margin:0">同批订单方案对比</h3><div><button id="allPlans">计算全部方案</button> <button id="simCSV">导出对比 CSV</button></div></div>
 <table><thead><tr><th>方案</th><th>上架策略</th><th>期初托数</th><th>名义货位</th><th>可达货位</th><th>里程 m</th><th>末托发运 s</th><th>全车回站 s</th></tr></thead><tbody id="simRows"></tbody></table>
-<p id="impact" class="active"></p><p>使用各方案的首个入库口和首个出库口。AGV 从入库口发车，冲突时推迟发车。平面图绿点为交接点。可达性仅按网格、方形净宽与货架长边判定。</p></div>
+<p id="bestPlans"></p><p id="impact" class="active"></p><p>使用各方案的首个入库口和首个出库口。AGV 从入库口发车，冲突时推迟发车。平面图绿点为交接点。可达性仅按网格、方形净宽与货架长边判定。</p></div>
 
 <div id="compare" class="panel"><div class="row" style="justify-content:space-between;margin-bottom:9px"><h3 style="margin:0">方案对比</h3><button id="report">导出对比 CSV</button></div>
 <table><thead><tr><th>方案</th><th>面积 m²</th><th>设备占地 m²</th><th>占地率</th><th>体积占比</th><th>货架数</th><th>名义货位</th><th>最窄排间距 m</th><th>入 / 出库口</th></tr></thead><tbody id="rows"></tbody></table></div>

@@ -6,6 +6,12 @@
 
 Extract the archive and open LoopFork.html offline. On Windows, run desktop.py in PyCharm for an Edge or Chrome app window. The interface is in Chinese. Use 切换轻量模式 for the Canvas fallback.
 
+## v0.15 · Layout diagnostics
+
+Select B and open 规划诊断. With three vehicles and a 1.2 m clearance, five racks lose 30 slots. The unloading trial reschedules the batch at four seconds instead of eight while preserving playback. Changing clearance explicitly restarts the simulation.
+
+The floor layers show movement counts, launch-conflict attribution and the largest unoccupied axis-aligned rectangle. Each rejected launch adds 0.25 vehicle-seconds to the first detected conflict on the candidate route. Vehicles wait off-site. Heatmaps cover the whole batch and scale independently. Free space may be a working aisle. The comparison reports ties for capacity, distance and return time among completed runs. Run `node test_diagnostics.js` to verify the calculations.
+
 ## v0.14 · Interactive warehouse cutaway
 
 Run plan A with six vehicles and open 三维预览. Seek to 238 seconds, click a vehicle number to show its remaining route or click a rack to inspect its slots. Drag to orbit, right-drag or Shift-drag to pan and scroll to zoom around the pointer. Use 俯视 for an overhead view and double-click to reset. Near walls hide automatically. 轻量 reduces geometric detail without changing the simulation.

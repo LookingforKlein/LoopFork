@@ -38,6 +38,7 @@ const metricFlow=(()=>{
      return best
    }
    const inlet=gate('inlet'),outlet=gate('outlet')
+   base.inlet=inlet;base.outlet=outlet
    if(inlet<0||outlet<0)return {...base,error:'请检查首个入库口和出库口是否存在、足够宽且有可用网格点。'}
    const queue=new Int32Array(n)
    function bfs(source){
@@ -56,6 +57,7 @@ const metricFlow=(()=>{
    const start=bfs(inlet)
    if(start.parent[outlet]===-1)return {...base,error:'入库口与出库口不连通，请检查通道宽度或移动障碍物。'}
    const end=bfs(outlet)
+   base.connected=true
    let capacity=0
    for(const r of racks){
      const {o}=r,vert=o.d>o.w
@@ -86,7 +88,8 @@ const metricFlow=(()=>{
  }
  // Reserve an entire round trip before launch. Check swept squares for
  // every quarter-second, including opposite-direction and crossing paths.
- function schedule(map,count=3,total=30,orders=null){
+ function schedule(map,count=3,total=30,orders=null,unload=32){
+   if(![16,32].includes(unload))throw Error("无效卸货时长")
    const loads=orders?.flatMap(row=>Array(row.qty).fill(row))
    if(loads)total=loads.length
    if(map.error)return {...map,trips:[],ticks:0,metres:0}
@@ -109,7 +112,7 @@ const metricFlow=(()=>{
        ;[slots[i],slots[j]]=[slots[j],slots[i]]
      }
    }
-   const trips=[]
+   const trips=[],conflicts=new Map()
    let ticks=0,metres=0,depart=0,shipped=0
    function conflict(path,t){
      for(let j=trips.length-1;j>=0;j--){
@@ -122,6 +125,9 @@ const metricFlow=(()=>{
            Math.max(x(d),x(e))+width<=Math.min(x(b),x(c))||
            Math.max(y(b),y(c))+width<=Math.min(y(d),y(e))||
            Math.max(y(d),y(e))+width<=Math.min(y(b),y(c)))continue
+         // Attribute each rejected launch tick once, at the first detected
+         // conflict on the candidate path. The vehicle still waits off-site.
+         conflicts.set(b,(conflicts.get(b)||0)+1)
          return true
        }
      }
@@ -137,18 +143,19 @@ const metricFlow=(()=>{
          for(let i=0;i<20;i++)route.push(r.stop)
          const leg=incoming?toGate:trace(end,r.stop)
          for(let k=1;k<leg.length;k++)route.push(leg[k])
-         const delivery=route.length-1+(incoming?0:32)
+         const delivery=route.length-1+(incoming?0:unload)
          if(!incoming){
-           for(let i=0;i<32;i++)route.push(outlet)
+           for(let i=0;i<unload;i++)route.push(outlet)
            for(let k=1;k<back.length;k++)route.push(back[k])
          }
          const car=available.indexOf(Math.min(...available))
          const order=loads?.[offset+j]
          let begin=Math.max(available[car],depart,(order?.release||0)*4)
+         const ready=begin
          while(begin<ticks&&conflict(route,begin))begin++
          const finish=begin+route.length-1
-         const distance=(route.length-1-20-(incoming?0:32))/4
-         trips.push({order,car,begin,finish,transfer:begin+transfer,delivery:begin+delivery,
+         const distance=(route.length-1-20-(incoming?0:unload))/4
+         trips.push({order,car,ready,begin,finish,transfer:begin+transfer,delivery:begin+delivery,
            path:route,incoming,rack:r.id,slot:l,pallet:offset+j+1,distance})
          available[car]=finish;depart=begin+1;ticks=Math.max(ticks,finish)
          if(!incoming)shipped=Math.max(shipped,begin+delivery)
@@ -156,7 +163,7 @@ const metricFlow=(()=>{
        })
      }
    }
-   return {...map,free:slots.length,trips,ticks,metres,shipped,total,count}
+   return {...map,unload,free:slots.length,conflicts,trips,ticks,metres,shipped,total,count}
  }
  function at(run,t){
    const vehicles=[],stock=new Set(),slots=new Map()
