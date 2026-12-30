@@ -71,7 +71,7 @@ function experimentUI({el,stop,current,restore,compute,width,fleet,active}){
  el('record').onclick=async()=>{
    const r=active();if(!r||r.error)return
    el('record').disabled=true
-   const snapshot={version:'0.15',date:new Date().toISOString(),plan:current(),orders,source,
+   const snapshot={version:'0.16',date:new Date().toISOString(),plan:current(),orders,source,
      width:width(),fleet:fleet(),metres:r.metres,finish:r.ticks/4,shipped:r.shipped/4,capacity:r.capacity}
    try{await store(snapshot);status('已保存到'+storeLabel+' · '+snapshot.plan.name+' · '+snapshot.finish+' 秒')}
    catch(e){status('保存失败，请检查存储空间或本地服务。'+e.message,true)}

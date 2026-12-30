@@ -86,7 +86,10 @@ function launchPlanner(host){
    tool=''
    return edit(plan=>Object.assign(plan,p))
  },selected:()=>selected})
- const flow=mountFlow({el,restore,plans:()=>state.plans,current,three:()=>is3D?render:null})
+ const flow=mountFlow({el,restore,settings:()=>state.costs,saveCosts:costs=>{
+   past.push(state);if(past.length>60)past.shift()
+   future=[];state={...state,costs}
+ },plans:()=>state.plans,current,three:()=>is3D?render:null})
  function layoutMode(on){
    running=on;drag=null;tool='';select(-1)
    el('wrap').classList.toggle('running',on)
@@ -99,6 +102,10 @@ function launchPlanner(host){
    layoutMode(!running)
    if(!running&&is3D)toggle(false)
    else refresh()
+ }
+ document.getElementById('economy').onclick=()=>{
+   if(!running)document.getElementById('simulate').click()
+   flow.costs()
  }
  document.getElementById('diagnose').onclick=()=>{
    if(!running)document.getElementById('simulate').click()
@@ -419,9 +426,10 @@ function launchPlanner(host){
    const file=e.target.files[0];if(!file)return
    try{
      if(file.size>20000000)throw Error()
-     const {format,plans,index}=JSON.parse(await file.text())
+     const {format,plans,index,costs}=JSON.parse(await file.text())
      if(format!=='LoopFork-metric-1'||!Array.isArray(plans)||!Number.isInteger(index)||index<0||index>=plans.length)throw Error()
-     if(commit({plans,index},-1))note('已载入 '+plans.length+' 套方案，可撤销恢复原方案。')
+     if(costs!==undefined&&economics.error(costs))throw Error()
+     if(commit({plans,index,costs},-1))note('已载入 '+plans.length+' 套方案，可撤销恢复原方案。')
    }catch{note('无法导入，请选择自由规划导出的 JSON 文件。',true)}
    el('upload').value=''
  }

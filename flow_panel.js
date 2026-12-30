@@ -1,5 +1,5 @@
 // Mounted in the metric planner's shadow root.
-function mountFlow({el,plans,current,restore,three}){
+function mountFlow({el,plans,current,restore,three,settings,saveCosts}){
  let run=null,t=0,playing=false,last=0,request=0
  const svg=el('floor')
  const metrics=new Map()
@@ -277,5 +277,9 @@ function mountFlow({el,plans,current,restore,three}){
    el('inventoryTab').click()
    el('flowRight').scrollTop=0
  }
- return {compute,stop,update,track,inspect,diagnose:diagnostics.show,close(){stop();diagnostics.reset();run=null}}
+ const costs=mountCosts({el,current,plans,settings,save:saveCosts,fleet,width,orders,prepare(){
+   el('allPlans').click()
+   return plans().map(p=>[p,metrics.get(key(p))])
+ }})
+ return {costs,compute,stop,update,track,inspect,diagnose:diagnostics.show,close(){stop();diagnostics.reset();run=null}}
 }

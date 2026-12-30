@@ -6,6 +6,14 @@
 
 Extract the archive and open LoopFork.html offline. On Windows, run desktop.py in PyCharm for an Edge or Chrome app window. The interface is in Chinese. Use 切换轻量模式 for the Canvas fallback.
 
+## v0.16 · Cost and capacity comparison
+
+Open 经济性分析 to compare layouts against an outsourced service using editable illustrative CNY prices. The model repeats the current order batch, using total fleet distance and return time. Batches may span consecutive shifts but not days. Infeasible plans are excluded from ranking. Capacity excludes charging and downtime.
+
+Annual cost includes rent, staffing, maintenance, distance-based electricity and straight-line equipment allocation. Simple payback instead uses annual cash savings against outsourcing. The chart compares annual costs and flags crossover volumes beyond capacity. These are teaching assumptions without discounting, taxes or replacement.
+
+Save the shared inputs and export plan JSON. Restore fleet, clearance and orders separately. CSV includes calculation inputs, results and breakdowns. Run `node test_economics.js` for arithmetic and edge cases.
+
 ## v0.15 · Layout diagnostics
 
 Select B and open 规划诊断. With three vehicles and a 1.2 m clearance, five racks lose 30 slots. The unloading trial reschedules the batch at four seconds instead of eight while preserving playback. Changing clearance explicitly restarts the simulation.

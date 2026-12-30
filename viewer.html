@@ -44,7 +44,7 @@ header b{font-size:19px;line-height:1.15}
 header b small{display:block;color:#afc9d8;letter-spacing:1px;font-size:11px;font-weight:400}
 header button{padding:7px 12px}
 #simulate{background:#57e1c4;color:#0a3440;font-weight:bold;border:0}
-#diagnose{background:#25465f;border-color:#628097;color:white}#diagnose:hover{background:#30607a}
+#economy,#diagnose{background:#25465f;border-color:#628097;color:white}#economy:hover,#diagnose:hover{background:#30607a}
 #guide{background:transparent;color:white;border:1px solid #526d7c}
 #guideDialog{max-width:min(92vw,510px);color:#20374b;border:none;border-radius:14px;padding:24px;line-height:1.7}
 #guideDialog::backdrop{background:#10253775}
@@ -54,7 +54,7 @@ header button{padding:7px 12px}
 <header><svg width="30" height="30" viewBox="0 0 32 32"><path fill="none" stroke="#52ddbe" stroke-width="5" d="M16 26H7V6H25V19H14M12 14V25"/></svg><b>LoopFork<small>仓储仿真实验室</small></b>
 <button id="planTab" class="on">自由规划</button><button id="simTab" title="在独立布局中比较车数、路径和派车规则">AGV 调度实验</button>
 <button id="guide" style="margin-left:auto">上手指南</button>
-<button id="diagnose">规划诊断</button><button id="simulate">运行仿真</button><small style="color:#adcad9">v0.15</small></header>
+<button id="economy">经济性分析</button><button id="diagnose">规划诊断</button><button id="simulate">运行仿真</button><small style="color:#adcad9">v0.16</small></header>
 <dialog id="guideDialog"><h2>第一次试试加一排货架</h2>
 <ol><li>进入「自由规划」，选 A。也可以新建方案，放一个货架、一个入库口和一个出库口，货架长边留出通道。</li>
 <li>批量布置时，选一个货架点「阵列复制」。按住 Shift 点选多件或拖框，再一起移动或对齐。</li>
@@ -62,7 +62,7 @@ header button{padding:7px 12px}
 <li>点右上角「运行仿真」，再点「播放」。默认有 30 托货物。AGV 是自动搬运车，橙色表示载货，蓝色表示空车。</li>
 <li>拖动进度条，在右侧「在架库存」查看货物放在哪一层。选一辆车，观察它的剩余路线。</li>
 <li>点「规划诊断」查看损失货位、发车冲突及空地。可在诊断窗口中切换净宽，重新计算。</li>
-<li>点下方「计算全部方案」，看 B 多了多少货位、车实际能到多少。试把车辆净宽从 1.2 米改为 1 米，再算一次。</li></ol>
+<li>点下方「计算全部方案」，看 B 多了多少货位、车实际能到多少。试把车辆净宽从 1.2 米改为 1 米，再算一次。</li><li>点「经济性分析」，输入班次、购置价格和外包费用，查看产能与单托成本。保存参数后导出方案。</li></ol>
 <p>滚轮缩放，平面拖空白处移动，三维拖动旋转。离开前请导出全部方案。「AGV 调度实验」用独立地图和订单比较车数、路线和派车规则。要测试自己的仓库，请在自由规划中点「运行仿真」。</p>
 <form method="dialog"><button class="on">知道了</button></form></dialog>
 <div id="planner"></div><main hidden><nav><h1>AGV 调度实验 · 独立布局</h1><div><button id="edit">俯视编辑</button> <button id="preview" class="on">三维预览</button></div><div><button id="load">导入布局</button> <button id="save">导出布局</button><input type="file" accept=".json" id="file" hidden></div><div><button id="jobs">订单明细</button> <button id="csv">↓ 导出 CSV</button></div></nav>
@@ -271,7 +271,7 @@ const simView=document.querySelector('main')
 function showView(sim){
  pause()
  if(sim)$('planner').stopFlow()
- $('diagnose').hidden=sim;$('simulate').hidden=sim;simView.hidden=!sim;$('planner').hidden=sim
+ $('economy').hidden=sim;$('diagnose').hidden=sim;$('simulate').hidden=sim;simView.hidden=!sim;$('planner').hidden=sim
  $('simTab').classList.toggle('on',sim);$('planTab').classList.toggle('on',!sim)
  if(sim){if(!run)setup();else{lastTick=-1;draw()}}
 }

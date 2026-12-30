@@ -1,0 +1,51 @@
+<style>
+#costDialog{width:min(1120px,96vw);max-height:94vh;border:0;border-radius:16px;color:#20374b;padding:20px}
+#costDialog::backdrop{background:#10253788}
+#costDialog h3{margin:12px 0 7px}
+#costDialog p{font-size:13px;overflow-wrap:anywhere}
+#costDialog .row{gap:9px}
+#costDialog h2{margin-right:auto}
+#costGrid{display:grid;grid-template-columns:275px minmax(0,1fr);gap:18px;margin-top:12px}
+#costSettings{background:#f0f5f8;border-radius:10px;padding:2px 13px 12px}
+#costSettings .fields{margin:0;gap:7px 10px}
+#costSettings input{padding:5px 7px;margin-top:2px}
+#costError{color:#ac3f21;font-weight:bold}
+#costResult{min-width:0}
+#costChoice{max-width:245px}
+#costCards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0}
+#costCards div{background:#eaf6f4;padding:10px;border-radius:9px}
+#costCards b{display:block;color:#056d62;font-size:18px;overflow-wrap:anywhere}
+#costAlert{padding:8px 11px;border-radius:7px;background:#fff3df;color:#86450b}
+#costChart{position:static;display:block;height:auto;cursor:default;width:100%;touch-action:auto}
+#costDialog details{padding:8px 0;font-size:13px}
+#costDialog summary{cursor:pointer;color:#087d73}
+#costDialog .costScroll{overflow:auto;max-height:215px}
+#costDialog th,#costDialog td{padding:7px 8px}
+@media(max-width:850px){#costGrid{grid-template-columns:1fr}#costSettings .fields{grid-template-columns:repeat(4,minmax(0,1fr))}#costCards{grid-template-columns:1fr 1fr}}
+@media(max-width:550px){#costSettings .fields{grid-template-columns:1fr 1fr}}
+</style>
+<dialog id="costDialog" aria-labelledby="costTitle">
+<div class="row"><h2 id="costTitle">经济性分析</h2><button id="costReset">恢复示例</button><button id="costCSV">导出分析 CSV</button><button id="costSave" class="primary">保存参数</button><button id="costClose">关闭</button></div>
+<p id="costContext"></p>
+<div id="costGrid">
+<div id="costSettings"></div>
+<div id="costResult">
+<div class="row"><label for="costChoice">查看方案</label><select id="costChoice"></select><small>默认值为教学示例，请换成实际报价</small></div>
+<p role="alert" id="costError"></p>
+<div id="costValid">
+<div id="costCards"></div><p id="costAlert"></p>
+<div id="costDetail">
+<p id="costFacts"></p>
+<h3>自营与外包 · 年成本随业务量变化</h3>
+<svg id="costChart" viewBox="0 0 660 176" role="img" aria-label="自营和外包年成本对比"></svg>
+<p id="costCross"></p>
+<details><summary>查看成本明细与计算口径</summary><div class="costScroll"><table><tbody id="costParts"></tbody></table></div>
+<p>每托含一次入库和一次出库。托盘采购按整批周转、期初库存及地面占位托盘合计。人工按各班独立配员，电耗仅按车队总里程。设备按零残值直线分摊，维护按总购置费计算。</p>
+<p>外包按年固定费加每托全包价。静态回收期用初始投资除以外包年费用与自营年现金支出的差额。未计税费、融资、折现、残值及设备更新，不能当作投资建议。</p></details>
+</div>
+<h3>同批订单 · 方案对比</h3>
+<div class="costScroll"><table><thead><tr><th>方案</th><th>回站秒</th><th>批 / 日上限</th><th>投资万元</th><th>年成本万元</th><th>元 / 托</th></tr></thead><tbody id="costRows"></tbody></table></div>
+<p id="costBest"></p>
+<p>每日按相同订单连续整批运行，每批从零计时至全车回站。未预留充电、故障和换班时间。保存参数后请导出全部方案，关闭会放弃未保存的修改。</p>
+</div></div></div>
+</dialog>
