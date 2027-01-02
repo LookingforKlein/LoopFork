@@ -36,7 +36,7 @@ class Store:
                    and type(r["release"]) is int and 0 <= r["release"] <= 86400 for r in rows):
             raise ValueError("Invalid order data")
         qty = sum(r["qty"] for r in rows)
-        if qty > 300 or s["fleet"] not in (1, 2, 3, 4, 6) or s["width"] not in (8, 10, 12, 16):
+        if qty > 300 or type(s["fleet"]) is not int or not 1 <= s["fleet"] <= 12 or s["width"] not in (8, 10, 12, 16):
             raise ValueError("Invalid parameters")
         with closing(sqlite3.connect(self.path)) as db, db:
             key = db.execute("""INSERT INTO experiments

@@ -57,7 +57,7 @@ for(const p of [plan,dense,small]){
  assert.equal(G.check(p),'')
  for(const width of [8,10,12,16]){
    const map=M.analyse(p,width)
-   for(const fleet of [1,2,3,4,6]){
+   for(const fleet of Array.from({length:12},(_,i)=>i+1)){
      const result=M.schedule(map,fleet)
      verify(p,result);count++
      if(fleet===3&&width===12)console.log(p.name,result.capacity,result.metres,result.shipped/4,result.ticks/4)

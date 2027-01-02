@@ -5,6 +5,7 @@ function mountFlow({el,plans,current,restore,three,settings,saveCosts}){
  const metrics=new Map()
  const width=()=>+el('widthAGV').value
  const fleet=()=>+el('fleetAGV').value
+ const vehicleLabel=i=>String(i+1).padStart(2,'0')
  const rackLabel=id=>'R'+String(id+1).padStart(2,'0')
  const fmt=tick=>+(tick/4).toFixed(2)
  const per=j=>current().items[j.rack].perLevel??2
@@ -128,7 +129,7 @@ function mountFlow({el,plans,current,restore,three,settings,saveCosts}){
    el('follow').replaceChildren(new Option('全部车辆',-1))
    el('carList').replaceChildren()
    for(let i=0;i<fleet();i++){
-     el('follow').add(new Option('AGV 0'+(i+1),i))
+     el('follow').add(new Option('AGV '+vehicleLabel(i),i))
      const b=document.createElement('button')
      b.onclick=()=>track(i);el('carList').append(b)
    }
@@ -170,7 +171,7 @@ function mountFlow({el,plans,current,restore,three,settings,saveCosts}){
      const detail=v?v.j.order.id+' · '+v.j.order.sku:''
      if(button.dataset.label!==label||button.dataset.detail!==detail){
        button.dataset.label=label;button.dataset.detail=detail
-       button.textContent='0'+(i+1)+'　'+label
+       button.textContent=vehicleLabel(i)+'　'+label
        const line=document.createElement('small')
        line.textContent=detail||'　';button.append(line)
      }
@@ -229,7 +230,7 @@ function mountFlow({el,plans,current,restore,three,settings,saveCosts}){
    }
    for(const v of frame.vehicles){
      const r=width()/2
-     out+='<g data-car="'+v.j.car+'" style="pointer-events:all;cursor:pointer" opacity="'+(focus<0||focus===v.j.car?1:.45)+'" transform="translate('+v.x+' '+v.y+')"><rect x="'+(-r)+'" y="'+(-r)+'" width="'+width()+'" height="'+width()+'" rx="1.5" fill="'+(v.loaded?'#b85b0a':'#1667b2')+'" stroke="white" stroke-width=".65"/><text fill="white" text-anchor="middle" dominant-baseline="central" font-size="'+r+'" font-weight="bold">0'+(v.j.car+1)+'</text></g>'
+     out+='<g data-car="'+v.j.car+'" style="pointer-events:all;cursor:pointer" opacity="'+(focus<0||focus===v.j.car?1:.45)+'" transform="translate('+v.x+' '+v.y+')"><rect x="'+(-r)+'" y="'+(-r)+'" width="'+width()+'" height="'+width()+'" rx="1.5" fill="'+(v.loaded?'#b85b0a':'#1667b2')+'" stroke="white" stroke-width=".65"/><text fill="white" text-anchor="middle" dominant-baseline="central" font-size="'+r+'" font-weight="bold">'+vehicleLabel(v.j.car)+'</text></g>'
    }
    let layer=svg.querySelector('#motion')
    if(!layer){
@@ -277,6 +278,7 @@ function mountFlow({el,plans,current,restore,three,settings,saveCosts}){
    el('inventoryTab').click()
    el('flowRight').scrollTop=0
  }
+ mountFleetSearch({el,current,orders,width,fleet,settings,saveCosts,compute,stop,active:()=>run})
  const costs=mountCosts({el,current,plans,settings,save:saveCosts,fleet,width,orders,prepare(){
    el('allPlans').click()
    return plans().map(p=>[p,metrics.get(key(p))])

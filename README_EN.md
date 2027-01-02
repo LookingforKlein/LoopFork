@@ -6,6 +6,14 @@
 
 Extract the archive and open LoopFork.html offline. On Windows, run desktop.py in PyCharm for an Edge or Chrome app window. The interface is in Chinese. Use 切换轻量模式 for the Canvas fallback.
 
+## v0.17 · Fleet sizing
+
+Start a free-layout simulation and click 优化 AGV 数量. LoopFork simulates 1–12 vehicles on identical orders and screens for daily capacity and total equipment budget. Compare minimum annual cost, fastest return and minimum cost within a time tolerance of the fastest feasible return. Stars mark non-dominated cost/time pairs. Negative time savings mean an extra vehicle slowed the batch.
+
+For default A at 10 batches/day, 2 vehicles minimize cost, 8 are fastest and 7 minimize cost within 5% of the fastest. Applying a selection reruns playback and saves the daily target. Budget and tolerance are temporary filters. Export the CSV for all candidates. Run `node test_fleet_search.js` for the regression cases.
+
+![Fleet sizing](docs/fleet.png)
+
 ## v0.16 · Cost and capacity comparison
 
 Open 经济性分析 to compare layouts against an outsourced service using editable illustrative CNY prices. The model repeats the current order batch, using total fleet distance and return time. Batches may span consecutive shifts but not days. Infeasible plans are excluded from ranking. Capacity excludes charging and downtime.
@@ -76,7 +84,7 @@ Select B and click 运行仿真. Enable 平面显示可达路网 to display the 
 
 With three AGVs requiring 1.2 m of clearance, A and B both have 120 accessible slots. The extra five racks in B face 1 m gaps. B reaches 150 usable slots at 0.8 m. At 1.2 m the last delivery takes 1953.5 s in A and 1920.5 s in B, with total travel of 3220 m and 3340 m respectively.
 
-The first inbound and outbound gates anchor two breadth-first searches on a 0.25 m orthogonal grid. A square vehicle must reach a service point near the middle of a long rack face. The model assigns 30 pallets round-robin, stores then retrieves them in capacity-limited batches, and returns each vehicle to the inbound gate after each trip. Dispatch delays avoid conflicts between swept squares on reserved routes. Speed is 1 m/s, rack service takes 5 s and unloading 8 s. No turning radius, acceleration, lifts or physical safety certification are modeled. Run `node test_metric_flow.js` to check 60 scenarios and blocked layouts.
+The first inbound and outbound gates anchor two breadth-first searches on a 0.25 m orthogonal grid. A square vehicle must reach a service point near the middle of a long rack face. The model assigns 30 pallets round-robin, stores then retrieves them in capacity-limited batches, and returns each vehicle to the inbound gate after each trip. Dispatch delays avoid conflicts between swept squares on reserved routes. Speed is 1 m/s, rack service takes 5 s and unloading 8 s. No turning radius, acceleration, lifts or physical safety certification are modeled. Run `node test_metric_flow.js` to check 144 scenarios and blocked layouts.
 
 ## v0.7 · Metric layout planner (default)
 

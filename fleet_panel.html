@@ -1,0 +1,43 @@
+<style>
+#fleetDialog{width:min(990px,96vw);max-height:93vh;border:0;border-radius:16px;padding:20px;color:#20374b}
+#fleetDialog::backdrop{background:#10253788}
+#fleetDialog h2{margin-right:auto}
+#fleetDialog p{font-size:13px;overflow-wrap:anywhere}
+#fleetInputs{display:flex;align-items:end;gap:14px;flex-wrap:wrap;margin:12px 0;padding:12px;background:#f1f5f8;border-radius:10px}
+#fleetInputs input{width:130px;padding:6px}
+#fleetProgress{width:100%;accent-color:#087d73}
+#fleetOptions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:10px 0}
+#fleetOptions button{padding:9px 13px;text-align:left;border-radius:10px}
+#fleetOptions b{font-size:19px;margin-left:12px}
+#fleetOptions span{display:block;font-size:12px;margin-top:5px}
+#fleetNotice{background:#fff4df;color:#814712;padding:8px 11px;border-radius:8px;margin:8px 0}
+#fleetScroll{max-height:clamp(190px,calc(93vh - 445px),500px);overflow:auto}
+#fleetDialog td,#fleetDialog th{padding:3px 8px}
+#fleetDialog th{position:sticky;top:0;background:#f2f6f9}
+#fleetRows button{padding:1px 9px;font-size:12px}
+#fleetRows .muted{color:#708195;background:#fafbfc}
+#fleetRows .front{color:#087d73}
+#fleetActions{justify-content:flex-end;margin:10px 0}
+#fleetActions b{margin-right:auto}
+@media(max-width:690px){#fleetOptions{grid-template-columns:1fr}#fleetInputs input{width:105px}}
+</style>
+<dialog id="fleetDialog" aria-labelledby="fleetTitle">
+<div class="row"><h2 id="fleetTitle">AGV 数量优化</h2><button id="fleetExport">导出对比 CSV</button><button id="fleetClose">关闭</button></div>
+<p id="fleetContext"></p>
+<div id="fleetInputs">
+<label>每日目标批次<input id="fleetDemand" type="number" min="1" max="100000"></label>
+<label>设备总预算（万元）<input id="fleetBudget" type="number" placeholder="不限" min="0" step="any"></label>
+<label>允许比最快慢（%）<input id="fleetTolerance" type="number" min="0" max="100" step="any" value="5"></label>
+<p id="fleetPrices"></p>
+</div>
+<progress id="fleetProgress" max="12" value="0"></progress>
+<p role="status" id="fleetStatus"></p>
+<div id="fleetReport" hidden>
+<div id="fleetOptions"></div>
+<p id="fleetNotice"></p>
+<div id="fleetScroll"><table><thead><tr><th>AGV</th><th>回站秒</th><th>加车节省秒</th><th>冲突车秒</th><th>批 / 日上限</th><th>投资万元</th><th>年成本万元</th><th>元 / 托</th><th>条件</th><th>查看</th></tr></thead><tbody id="fleetRows"></tbody></table></div>
+<div class="row" id="fleetActions"><b id="fleetSelected"></b><button class="primary" id="fleetApply">应用车数并重算</button></div>
+<p>折中方案在允许的时间差内选年成本最低者。★ 表示没有其他达标方案能在成本、时间都不增加的情况下改善至少一项。负节省表示加车后更慢。</p>
+<p>设备总预算含货架、车辆与托盘。冲突车秒为各趟发车额外推迟之和。应用时同步保存每日目标，预算和时间差仅用于筛选。价格及排班可在「经济性分析」修改。</p>
+</div>
+</dialog>

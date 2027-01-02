@@ -71,7 +71,7 @@ function experimentUI({el,stop,current,restore,compute,width,fleet,active}){
  el('record').onclick=async()=>{
    const r=active();if(!r||r.error)return
    el('record').disabled=true
-   const snapshot={version:'0.16',date:new Date().toISOString(),plan:current(),orders,source,
+   const snapshot={version:'0.17',date:new Date().toISOString(),plan:current(),orders,source,
      width:width(),fleet:fleet(),metres:r.metres,finish:r.ticks/4,shipped:r.shipped/4,capacity:r.capacity}
    try{await store(snapshot);status('已保存到'+storeLabel+' · '+snapshot.plan.name+' · '+snapshot.finish+' 秒')}
    catch(e){status('保存失败，请检查存储空间或本地服务。'+e.message,true)}
@@ -89,7 +89,7 @@ function experimentUI({el,stop,current,restore,compute,width,fleet,active}){
  function replay(s){
    try{
      const rows=checkOrders(s.orders)
-     if(geometry.check(s.plan)||![1,2,3,4,6].includes(s.fleet)||![8,10,12,16].includes(s.width))throw Error('快照参数不完整。')
+     if(geometry.check(s.plan)||!Number.isInteger(s.fleet)||s.fleet<1||s.fleet>fleetSearch.max||![8,10,12,16].includes(s.width))throw Error('快照参数不完整。')
      const activate=()=>{
        el('widthAGV').value=s.width;el('fleetAGV').value=s.fleet;set(rows,s.source)
      }

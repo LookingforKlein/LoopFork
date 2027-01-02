@@ -83,13 +83,15 @@ nav{margin:9px 0}
 <svg id="arrayMap" aria-label="阵列预览"></svg><p id="arrayStatus" role="status"></p>
 <div class="row" style="justify-content:flex-end"><button id="arrayCancel">取消</button><button class="primary" id="arrayApply">确认复制</button></div></dialog>
 <!--STOCK_EDITOR-->
+<!--FLEET-->
 <!--COST-->
 <!--DIAG-->
 <!--CAD-->
 <!--HISTORY-->
 <article><aside class="panel" id="flowLeft" hidden><h3>仿真参数</h3>
 <label>车辆所需净宽<select id="widthAGV" class="wide"><option value="8">0.8 米</option><option value="10">1.0 米</option><option value="12" selected>1.2 米</option><option value="16">1.6 米</option></select></label>
-<label>AGV 数量<select id="fleetAGV" class="wide"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>6</option></select></label>
+<label>AGV 数量<select id="fleetAGV" class="wide"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></label>
+<button id="optimizeFleet" class="primary wide">优化 AGV 数量</button>
 <div id="layers"><label>平面分析图层<select class="wide" id="heatMode"><option value="off">关闭</option><option value="moves">通行频次</option><option value="conflicts">发车冲突</option><option value="space">最大空矩形</option></select></label>
 <div id="heatLegend" hidden><div id="heatKey"></div><p id="heatText"></p></div></div>
 <label><input type="checkbox" id="net"> 平面显示可达路网</label><hr><h3>作业批次</h3><p id="allocation"></p><p>点播放或拖动进度条查看库存。货物按到达时间入库，随后按原货位拣选出库。库容不足时分批执行。</p><hr>

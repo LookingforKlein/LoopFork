@@ -23,6 +23,14 @@ class ExperimentTests(unittest.TestCase):
                            date="2026-12-29T10:00:00Z", metres=51.25, finish=98,
                            shipped=76, capacity=120)
 
+    def test_fleet_range(self):
+        for count in (5, 10, 12):
+            self.store.save(dict(self.record, fleet=count))
+        self.assertEqual({s["fleet"] for s in self.store.recent()}, {5, 10, 12})
+        for count in (0, 13, 2.5, True):
+            with self.assertRaises(ValueError):
+                self.store.save(dict(self.record, fleet=count))
+
     def test_reopen(self):
         self.store.save(self.record)
         self.assertEqual(Store(self.path).recent(), [dict(self.record, key=1)])
